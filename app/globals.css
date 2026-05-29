@@ -1,6 +1,39 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@theme {
+  /* Background layers */
+  --color-page:         #060a14;
+  --color-panel:        #0a0e1a;
+  --color-card:         #0d1220;
+  --color-hover:        #111827;
+
+  /* Borders */
+  --color-border-base:  #1f2937;
+  --color-border-hover: #374151;
+
+  /* Data colors */
+  --color-gain:         #10b981;
+  --color-loss:         #ef4444;
+
+  /* Brand accents */
+  --color-accent-blue:  #4a9eff;
+  --color-accent-teal:  #00d4aa;
+
+  /* Text scale */
+  --color-muted:        #4b5563;
+  --color-subtle:       #374151;
+  --color-dim:          #6b7280;
+  --color-label:        #9ca3af;
+  --color-body:         #d1d5db;
+  --color-bright:       #f9fafb;
+
+  /* Fonts */
+  --font-family-mono: "Fira Code", "SF Mono", monospace;
+  --font-family-sans: -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Easing */
+  --ease-slide: cubic-bezier(0.16, 1, 0.3, 1);
+}
 
 /* Scrollbar */
 ::-webkit-scrollbar { width: 4px; }

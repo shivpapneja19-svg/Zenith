@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={firaCode.variable}>
-      <body className="bg-page text-bright font-mono min-h-screen flex flex-col">
+      <body className="bg-page text-bright font-mono min-h-screen flex flex-col antialiased">
         {children}
       </body>
     </html>
