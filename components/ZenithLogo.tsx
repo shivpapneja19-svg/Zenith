@@ -28,10 +28,10 @@ export default function ZenithLogo({ size = 28 }: Props) {
       </defs>
 
       {/* Constellation lines */}
-      <line x1="16" y1="18" x2="56" y2="18" stroke="url(#logo-grad)" strokeWidth="1" opacity="0.5" />
-      <line x1="56" y1="18" x2="16" y2="54" stroke="url(#logo-grad)" strokeWidth="1" opacity="0.5" />
-      <line x1="16" y1="54" x2="36" y2="54" stroke="url(#logo-grad)" strokeWidth="1" opacity="0.5" />
-      <line x1="36" y1="54" x2="56" y2="54" stroke="url(#logo-grad)" strokeWidth="1" opacity="0.5" />
+      <line x1="16" y1="18" x2="56" y2="18" stroke="url(#logo-grad)" strokeWidth="2.5" opacity="0.9" />
+      <line x1="56" y1="18" x2="16" y2="54" stroke="url(#logo-grad)" strokeWidth="2.5" opacity="0.9" />
+      <line x1="16" y1="54" x2="36" y2="54" stroke="url(#logo-grad)" strokeWidth="2.5" opacity="0.9" />
+      <line x1="36" y1="54" x2="56" y2="54" stroke="url(#logo-grad)" strokeWidth="2.5" opacity="0.9" />
 
       {/* Star nodes */}
       <circle cx="16" cy="18" r="2.5" fill="#00d4aa" opacity="0.7" filter="url(#logo-glow)" />
