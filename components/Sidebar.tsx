@@ -19,6 +19,7 @@ export default function Sidebar({ onAIOpen }: Props) {
         <button
           key={tooltip}
           data-tooltip={tooltip}
+          aria-label={tooltip}
           className={`w-9 h-9 rounded-lg flex items-center justify-center text-sm transition-colors
             ${active
               ? 'bg-hover text-accent-blue'
@@ -33,6 +34,7 @@ export default function Sidebar({ onAIOpen }: Props) {
 
       <button
         data-tooltip="AI Analyst"
+        aria-label="Open AI Analyst panel"
         onClick={onAIOpen}
         className="w-9 h-9 rounded-lg flex items-center justify-center text-sm text-muted hover:bg-hover hover:text-accent-blue transition-colors"
       >
@@ -42,6 +44,7 @@ export default function Sidebar({ onAIOpen }: Props) {
       <div className="mt-auto">
         <button
           data-tooltip="Settings"
+          aria-label="Settings"
           className="w-9 h-9 rounded-lg flex items-center justify-center text-xs text-muted hover:bg-hover hover:text-label transition-colors"
         >
           ⚙

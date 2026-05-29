@@ -12,7 +12,8 @@ export default function SectorDonut() {
         <span className="text-label text-[10px] font-semibold uppercase tracking-[1.5px]">Sector Allocation</span>
       </div>
       <div className="flex items-center gap-3.5 p-4">
-        <svg width="72" height="72" viewBox="0 0 72 72" className="flex-shrink-0">
+        <svg width="72" height="72" viewBox="0 0 72 72" className="flex-shrink-0" role="img">
+          <title>Sector allocation donut chart</title>
           {/* Track */}
           <circle cx="36" cy="36" r="28" fill="none" stroke="#1f2937" strokeWidth="12" />
           {/* Segments */}

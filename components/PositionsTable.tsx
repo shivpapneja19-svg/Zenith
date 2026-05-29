@@ -25,7 +25,7 @@ export default function PositionsTable() {
         {POSITIONS.map((pos) => (
           <div
             key={pos.ticker}
-            className="grid grid-cols-[2fr_1fr_1fr_1fr_1fr] px-4 py-2.5 border-b border-[#111827] last:border-0 items-center hover:bg-hover transition-colors cursor-pointer"
+            className="grid grid-cols-[2fr_1fr_1fr_1fr_1fr] px-4 py-2.5 border-b border-hover last:border-0 items-center hover:bg-hover transition-colors cursor-pointer"
           >
             <div>
               <div className="text-bright text-[12px] font-bold">{pos.ticker}</div>
