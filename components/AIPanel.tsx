@@ -88,11 +88,11 @@ export default function AIPanel({ open, onClose }: Props) {
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask about your portfolio..."
             aria-label="Ask AI analyst"
-            className="flex-1 bg-card border border-border-base rounded-lg px-3 py-2 text-bright text-[11px] font-sans outline-none focus:border-[#2563eb] placeholder:text-subtle transition-colors"
+            className="flex-1 bg-card border border-border-base rounded-lg px-3 py-2 text-bright text-[11px] font-sans outline-none focus:border-accent-blue placeholder:text-subtle transition-colors"
           />
           <button
             aria-label="Send message"
-            className="w-8 h-8 rounded-lg bg-[#1d4ed8] hover:bg-[#2563eb] flex items-center justify-center text-white text-xs transition-colors"
+            className="w-8 h-8 rounded-lg bg-accent-blue hover:bg-accent-blue/80 flex items-center justify-center text-white text-xs transition-colors"
           >
             ↑
           </button>
