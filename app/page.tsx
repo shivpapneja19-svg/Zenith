@@ -6,6 +6,7 @@ import TopBar from '@/components/TopBar'
 import Sidebar from '@/components/Sidebar'
 import BrokersStrip from '@/components/BrokersStrip'
 import MetricsRow from '@/components/MetricsRow'
+import MacroContextBanner from '@/components/MacroContextBanner'
 import PositionsTable from '@/components/PositionsTable'
 import SectorDonut from '@/components/SectorDonut'
 import NewsFeed from '@/components/NewsFeed'
@@ -24,6 +25,7 @@ export default function DashboardPage() {
         <main className="flex-1 overflow-y-auto p-[18px] flex flex-col gap-3.5">
           <BrokersStrip />
           <MetricsRow />
+          <MacroContextBanner />
 
           <div className="flex gap-3 flex-1 min-h-0">
             <PositionsTable />
