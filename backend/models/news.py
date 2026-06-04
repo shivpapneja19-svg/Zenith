@@ -1,5 +1,5 @@
 # backend/models/news.py
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import String, DateTime
 from sqlalchemy.orm import Mapped, mapped_column
 from database import Base
@@ -14,5 +14,5 @@ class NewsItem(Base):
     source: Mapped[str] = mapped_column(String(128))
     impact: Mapped[str] = mapped_column(String(16), default="low")
     macro_vector: Mapped[str] = mapped_column(String(16), default="neutral")
-    fetched_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     url: Mapped[str] = mapped_column(String(512), default="")
