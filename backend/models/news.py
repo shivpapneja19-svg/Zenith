@@ -1,12 +1,13 @@
 # backend/models/news.py
 from datetime import datetime, timezone
-from sqlalchemy import String, DateTime
+from sqlalchemy import String, DateTime, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 from database import Base
 
 
 class NewsItem(Base):
     __tablename__ = "news_items"
+    __table_args__ = (UniqueConstraint("ticker", "url", name="uq_news_ticker_url"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     ticker: Mapped[str] = mapped_column(String(16), index=True)

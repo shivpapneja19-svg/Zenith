@@ -1,5 +1,5 @@
 # backend/services/finnhub.py
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import httpx
 from config import settings
 
@@ -39,7 +39,7 @@ async def fetch_news(ticker: str, days_back: int = 3) -> list[dict]:
     if not settings.finnhub_api_key:
         return []
 
-    to_date = datetime.utcnow()
+    to_date = datetime.now(timezone.utc)
     from_date = to_date - timedelta(days=days_back)
 
     try:
