@@ -45,6 +45,6 @@ async def get_metrics(db: AsyncSession = Depends(get_db)):
                   change=f"+${day_gain:,.0f} today",        direction=direction(day_gain)),
         MetricOut(label="Day Return",     value=f"${day_gain:+,.0f}",
                   change=f"{day_pct:+.2f}% vs yesterday",  direction=direction(day_gain)),
-        MetricOut(label="Cash Available", value="$12,400",
+        MetricOut(label="Cash Available", value="$12,400",  # TODO: pull from broker accounts
                   change="across all accounts",             direction="neutral"),
     ]
