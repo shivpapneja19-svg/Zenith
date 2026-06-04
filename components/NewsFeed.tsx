@@ -1,5 +1,7 @@
+'use client'
 // components/NewsFeed.tsx
-import { NEWS } from '@/data/mock'
+import { useEffect, useState } from 'react'
+import { fetchNews } from '@/app/lib/api'
 
 const IMPACT_STYLES = {
   high:   { label: '⚡ High Impact', color: 'text-amber-400' },
@@ -16,6 +18,11 @@ const MACRO_VECTOR_STYLES = {
 } as const
 
 export default function NewsFeed() {
+  const [news, setNews] = useState<any[]>([])
+  useEffect(() => {
+    fetchNews().then(setNews).catch(console.error)
+  }, [])
+
   return (
     <div className="bg-card border border-border-base rounded-xl overflow-hidden flex flex-col flex-[1.2]">
       <div className="px-4 py-3 border-b border-border-base flex items-center justify-between">
@@ -26,9 +33,9 @@ export default function NewsFeed() {
         <button className="text-accent-blue text-[9px] hover:text-accent-blue/80 transition-colors">View all</button>
       </div>
 
-      {NEWS.map((item) => {
-        const impact = IMPACT_STYLES[item.impact]
-        const vector = MACRO_VECTOR_STYLES[item.macroVector]
+      {news.map((item) => {
+        const impact = IMPACT_STYLES[item.impact as keyof typeof IMPACT_STYLES]
+        const vector = MACRO_VECTOR_STYLES[item.macroVector as keyof typeof MACRO_VECTOR_STYLES]
         return (
           <div
             key={item.headline}
@@ -54,7 +61,7 @@ export default function NewsFeed() {
               {item.affectedTickers.length > 0 && (
                 <div className="flex items-center gap-1">
                   <span className="text-subtle text-[7px]">affects</span>
-                  {item.affectedTickers.map((t) => (
+                  {item.affectedTickers.map((t: string) => (
                     <span key={t} className="text-accent-blue text-[7px] font-mono">{t}</span>
                   ))}
                 </div>

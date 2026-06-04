@@ -1,7 +1,8 @@
 'use client'
 
-import { useState } from 'react'
-import { POSITIONS, type Position } from '@/data/mock'
+import { useState, useEffect } from 'react'
+import type { Position } from '@/data/mock'
+import { fetchPositions } from '@/app/lib/api'
 
 const SIGNAL_STYLES = {
   buy:   { label: 'BUY',   bg: 'bg-gain/10',   border: 'border-gain/30',   text: 'text-gain'       },
@@ -129,12 +130,18 @@ function PositionRow({ pos }: { pos: Position }) {
 }
 
 export default function PositionsTable() {
+  const [positions, setPositions] = useState<Position[]>([])
+
+  useEffect(() => {
+    fetchPositions().then(setPositions).catch(console.error)
+  }, [])
+
   return (
     <div className="flex-[2] bg-card border border-border-base rounded-xl overflow-hidden flex flex-col">
       <div className="px-4 py-3 border-b border-border-base flex items-center justify-between">
         <span className="text-label text-[10px] font-semibold uppercase tracking-[1.5px]">Positions</span>
         <div className="flex items-center gap-2.5">
-          <span className="text-subtle text-[9px]">{POSITIONS.length} holdings · click row for signal</span>
+          <span className="text-subtle text-[9px]">{positions.length} holdings · click row for signal</span>
           <button className="text-accent-blue text-[9px] hover:text-accent-blue/80 transition-colors">+ Add</button>
         </div>
       </div>
@@ -147,7 +154,7 @@ export default function PositionsTable() {
       </div>
 
       <div className="overflow-y-auto flex-1">
-        {POSITIONS.map((pos) => <PositionRow key={pos.ticker} pos={pos} />)}
+        {positions.map((pos) => <PositionRow key={pos.ticker} pos={pos} />)}
       </div>
     </div>
   )
