@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
 from models import Position, Broker
 from schemas import PositionOut, BrokerOut
+from services.alpha_vantage import get_batch_quotes
 
 router = APIRouter(tags=["portfolio"])
 
@@ -14,11 +15,6 @@ router = APIRouter(tags=["portfolio"])
 async def list_positions(db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(Position))
     positions = result.scalars().all()
-    if not positions:
-        return []
-
-    # Fetch all quotes first
-    from services.alpha_vantage import get_batch_quotes
     tickers = [p.ticker for p in positions]
     quotes = await get_batch_quotes(tickers)
 
