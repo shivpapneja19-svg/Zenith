@@ -7,9 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from database import Base, get_db
 from main import app
 
-TEST_DATABASE_URL = "postgresql+asyncpg://zenith:zenith@localhost:5432/zenith_test"
+# Use SQLite in-memory for tests (no PostgreSQL required)
+TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
 
-test_engine = create_async_engine(TEST_DATABASE_URL)
+test_engine = create_async_engine(TEST_DATABASE_URL, connect_args={"check_same_thread": False})
 TestSessionLocal = async_sessionmaker(test_engine, expire_on_commit=False)
 
 
