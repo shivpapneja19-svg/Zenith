@@ -30,6 +30,6 @@ async def test_news_returns_items(client, db_session):
     assert len(data) == 1
     assert data[0]["ticker"] == "NVDA"
     assert data[0]["impact"] == "high"
-    assert data[0]["macro_vector"] == "risk-on"
+    assert data[0]["macroVector"] == "risk-on"
     assert "ago" in data[0]
-    assert isinstance(data[0]["affected_tickers"], list)
+    assert isinstance(data[0]["affectedTickers"], list)

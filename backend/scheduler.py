@@ -1,7 +1,5 @@
 # backend/scheduler.py
-from sqlalchemy import select
-# NOTE: Using SQLite dialect for on_conflict_do_nothing. In production with
-# PostgreSQL, swap for: from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy import select, insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from config import settings
@@ -10,6 +8,30 @@ from models import NewsItem, Position
 from services.finnhub import fetch_news
 
 scheduler = AsyncIOScheduler()
+
+
+def _make_insert_stmt(article: dict):
+    """Build an upsert statement that works for both SQLite and PostgreSQL."""
+    db_url = settings.database_url
+    if "postgresql" in db_url:
+        from sqlalchemy.dialects.postgresql import insert as pg_insert
+        return pg_insert(NewsItem).values(
+            ticker=article["ticker"],
+            headline=article["headline"],
+            source=article["source"],
+            impact=article["impact"],
+            macro_vector=article["macro_vector"],
+            url=article["url"],
+        ).on_conflict_do_nothing(index_elements=["ticker", "url"])
+    else:
+        return sqlite_insert(NewsItem).values(
+            ticker=article["ticker"],
+            headline=article["headline"],
+            source=article["source"],
+            impact=article["impact"],
+            macro_vector=article["macro_vector"],
+            url=article["url"],
+        ).on_conflict_do_nothing(index_elements=["ticker", "url"])
 
 
 async def refresh_news():
@@ -21,14 +43,7 @@ async def refresh_news():
         for ticker in tickers:
             articles = await fetch_news(ticker)
             for article in articles:
-                stmt = sqlite_insert(NewsItem).values(
-                    ticker=article["ticker"],
-                    headline=article["headline"],
-                    source=article["source"],
-                    impact=article["impact"],
-                    macro_vector=article["macro_vector"],
-                    url=article["url"],
-                ).on_conflict_do_nothing(index_elements=["ticker", "url"])
+                stmt = _make_insert_stmt(article)
                 await db.execute(stmt)
         await db.commit()
 
