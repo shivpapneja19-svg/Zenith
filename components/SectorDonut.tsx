@@ -1,9 +1,23 @@
-// components/SectorDonut.tsx
-import { SECTORS } from '@/data/mock'
+'use client'
+
+import { useEffect, useState } from 'react'
+import { fetchSectors } from '@/app/lib/api'
+
+type Sector = {
+  name: string
+  percentage: number
+  color: string
+}
 
 const CIRCUMFERENCE = 2 * Math.PI * 28  // ≈ 175.93
 
 export default function SectorDonut() {
+  const [sectors, setSectors] = useState<Sector[]>([])
+
+  useEffect(() => {
+    fetchSectors().then(setSectors).catch(console.error)
+  }, [])
+
   let offset = 0
 
   return (
@@ -17,7 +31,7 @@ export default function SectorDonut() {
           {/* Track */}
           <circle cx="36" cy="36" r="28" fill="none" stroke="#1f2937" strokeWidth="12" />
           {/* Segments */}
-          {SECTORS.map((sector) => {
+          {sectors.map((sector) => {
             const dash = (sector.percentage / 100) * CIRCUMFERENCE
             const gap = CIRCUMFERENCE - dash
             const segmentOffset = -offset
@@ -38,7 +52,7 @@ export default function SectorDonut() {
         </svg>
 
         <div className="flex flex-col gap-1.5 flex-1">
-          {SECTORS.map((sector) => (
+          {sectors.map((sector) => (
             <div key={sector.name} className="flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: sector.color }} />
               <span className="text-label text-[9px] flex-1">{sector.name}</span>
