@@ -1,42 +1,41 @@
 # backend/services/alpha_vantage.py
-import time
+# Data source: Yahoo Finance via yfinance (no API key, no rate limits)
 import asyncio
-import httpx
-from config import settings
-
-BASE_URL = "https://www.alphavantage.co/query"
+import time
+import yfinance as yf
 
 # In-memory cache: {ticker: {price, day_change_pct, fetched_at}}
 _cache: dict[str, dict] = {}
+_CACHE_TTL = 60  # seconds
+
+
+def _fetch_quote_sync(ticker: str) -> dict:
+    """Fetch a single quote synchronously via yfinance.
+    Uses history() so it works after hours and on weekends."""
+    try:
+        df = yf.Ticker(ticker).history(period="2d")
+        if df.empty:
+            return {"price": 0.0, "day_change_pct": 0.0, "fetched_at": time.time()}
+        price = float(df["Close"].iloc[-1])
+        prev_close = float(df["Close"].iloc[-2]) if len(df) >= 2 else price
+        day_change_pct = ((price - prev_close) / prev_close * 100) if prev_close else 0.0
+        return {
+            "price": round(price, 2),
+            "day_change_pct": round(day_change_pct, 2),
+            "fetched_at": time.time(),
+        }
+    except Exception:
+        return {"price": 0.0, "day_change_pct": 0.0, "fetched_at": time.time()}
 
 
 async def get_quote(ticker: str) -> dict:
-    """Return {price, day_change_pct} for a ticker. Falls back to 0.0 on error."""
+    """Return {price, day_change_pct} for a ticker, with 60s cache."""
     cached = _cache.get(ticker)
-    if cached and time.time() - cached["fetched_at"] < 60:
+    if cached and time.time() - cached["fetched_at"] < _CACHE_TTL:
         return cached
-
-    if not settings.alpha_vantage_api_key:
-        return {"price": 0.0, "day_change_pct": 0.0}
-
-    try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            resp = await client.get(BASE_URL, params={
-                "function": "GLOBAL_QUOTE",
-                "symbol": ticker,
-                "apikey": settings.alpha_vantage_api_key,
-            })
-            resp.raise_for_status()
-            data = resp.json().get("Global Quote", {})
-            result = {
-                "price": float(data.get("05. price", 0)),
-                "day_change_pct": float(data.get("10. change percent", "0%").replace("%", "")),
-                "fetched_at": time.time(),
-            }
-            _cache[ticker] = result
-            return result
-    except Exception:
-        return {"price": 0.0, "day_change_pct": 0.0}
+    result = await asyncio.to_thread(_fetch_quote_sync, ticker)
+    _cache[ticker] = result
+    return result
 
 
 async def get_batch_quotes(tickers: list[str]) -> dict[str, dict]:
@@ -45,23 +44,12 @@ async def get_batch_quotes(tickers: list[str]) -> dict[str, dict]:
     return dict(zip(tickers, results))
 
 
-async def get_intraday_prices(ticker: str, interval: str = "5min") -> list[float]:
+async def get_intraday_prices(ticker: str, interval: str = "5m") -> list[float]:
     """Return list of closing prices for last 30 intraday bars."""
-    if not settings.alpha_vantage_api_key:
-        return []
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.get(BASE_URL, params={
-                "function": "TIME_SERIES_INTRADAY",
-                "symbol": ticker,
-                "interval": interval,
-                "outputsize": "compact",
-                "apikey": settings.alpha_vantage_api_key,
-            })
-            resp.raise_for_status()
-            data = resp.json()
-            series = data.get(f"Time Series ({interval})", {})
-            prices = [float(v["4. close"]) for v in list(series.values())[:30]]
-            return list(reversed(prices))
-    except Exception:
-        return []
+    def _fetch():
+        try:
+            df = yf.Ticker(ticker).history(period="1d", interval=interval)
+            return df["Close"].dropna().tolist()[-30:]
+        except Exception:
+            return []
+    return await asyncio.to_thread(_fetch)
