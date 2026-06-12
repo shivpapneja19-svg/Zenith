@@ -9,6 +9,28 @@ import yfinance as yf
 _signal_cache: dict[str, dict] = {}
 _CACHE_TTL = 300
 
+# Private companies — no exchange data, fixed narrative
+_PRIVATE_SIGNALS: dict[str, dict] = {
+    "SPACEX": {
+        "signal": "hold",
+        "signalStrength": 72,
+        "signalNarrative": (
+            "Private security — no public market data. Latest secondary market valuation ~$350B "
+            "($210/share). Starship achieving full reusability and Starlink generating ~$8B ARR "
+            "are the key value drivers. No liquidity until IPO or secondary sale."
+        ),
+        "signalFactors": [
+            {"name": "Starlink ARR ~$8B (est.)",         "fired": True,  "reliability": 70},
+            {"name": "Starship full reusability achieved", "fired": True,  "reliability": 80},
+            {"name": "No public price discovery",          "fired": True,  "reliability": 100},
+            {"name": "IPO timeline unknown",               "fired": False, "reliability": 50},
+        ],
+        "confidenceInterval": [-15.0, 40.0],
+        "crowdScore": 45,
+        "crowdLabel": "moderate",
+    },
+}
+
 
 # ─── Indicator math ───────────────────────────────────────────────────────────
 
@@ -173,6 +195,9 @@ def _compute_signal_sync(ticker: str) -> dict:
 
 
 async def get_signal(ticker: str) -> dict:
+    # Private companies — return fixed signal, no history fetch
+    if ticker in _PRIVATE_SIGNALS:
+        return _PRIVATE_SIGNALS[ticker]
     cached = _signal_cache.get(ticker)
     if cached and time.time() - cached.get("_ts", 0) < _CACHE_TTL:
         return {k: v for k, v in cached.items() if k != "_ts"}

@@ -19,12 +19,14 @@ TICKER_SECTOR: dict[str, str] = {
     "NVDA": "Technology", "MSFT": "Technology", "GOOGL": "Technology",
     "META": "Technology", "AMZN": "Consumer",   "AAPL": "Technology",
     "TSLA": "Automotive", "AMD":  "Technology",  "NFLX": "Consumer",
+    "SPACEX": "Aerospace",
 }
 
 SECTOR_COLORS: dict[str, str] = {
     "Technology": "#4a9eff",
     "Consumer":   "#00d4aa",
     "Automotive": "#f59e0b",
+    "Aerospace":  "#e2e8f0",
     "Healthcare": "#a78bfa",
     "Energy":     "#f97316",
     "Other":      "#6366f1",

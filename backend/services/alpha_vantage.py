@@ -4,6 +4,11 @@ import asyncio
 import time
 import yfinance as yf
 
+# Private / non-exchange tickers with fixed valuations (no public market data)
+_PRIVATE_TICKERS: dict[str, dict] = {
+    "SPACEX": {"price": 210.00, "day_change_pct": 0.0},   # ~$210/share latest secondary market
+}
+
 # In-memory cache: {ticker: {price, day_change_pct, fetched_at}}
 _cache: dict[str, dict] = {}
 _CACHE_TTL = 60  # seconds
@@ -30,6 +35,9 @@ def _fetch_quote_sync(ticker: str) -> dict:
 
 async def get_quote(ticker: str) -> dict:
     """Return {price, day_change_pct} for a ticker, with 60s cache."""
+    # Private companies — return fixed valuation, no exchange lookup
+    if ticker in _PRIVATE_TICKERS:
+        return {**_PRIVATE_TICKERS[ticker], "fetched_at": time.time(), "private": True}
     cached = _cache.get(ticker)
     if cached and time.time() - cached["fetched_at"] < _CACHE_TTL:
         return cached
