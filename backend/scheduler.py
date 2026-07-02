@@ -22,6 +22,7 @@ def _make_insert_stmt(article: dict):
             impact=article["impact"],
             macro_vector=article["macro_vector"],
             url=article["url"],
+            affected_tickers=",".join(article.get("affected_tickers", [])),
         ).on_conflict_do_nothing(index_elements=["ticker", "url"])
     else:
         return sqlite_insert(NewsItem).values(
@@ -31,6 +32,7 @@ def _make_insert_stmt(article: dict):
             impact=article["impact"],
             macro_vector=article["macro_vector"],
             url=article["url"],
+            affected_tickers=",".join(article.get("affected_tickers", [])),
         ).on_conflict_do_nothing(index_elements=["ticker", "url"])
 
 
@@ -54,6 +56,16 @@ def start_scheduler():
         "interval",
         minutes=settings.news_refresh_minutes,
         id="news_refresh",
+        replace_existing=True,
+    )
+    # Daily portfolio snapshot at 4:30 PM ET (20:30 UTC)
+    from services.history import record_today_snapshot
+    scheduler.add_job(
+        record_today_snapshot,
+        "cron",
+        hour=20,
+        minute=30,
+        id="daily_snapshot",
         replace_existing=True,
     )
     scheduler.start()

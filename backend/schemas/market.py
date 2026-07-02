@@ -43,3 +43,38 @@ class ExecutionWindowOut(BaseModel):
     liquidity_score: int
     projected_slippage: str
     venue_advice: str
+
+
+class CrossAssetOut(BaseModel):
+    ticker: str
+    label: str
+    category: str        # "equity" | "bond" | "commodity" | "crypto" | "fx" | "volatility"
+    price: float
+    day_change_pct: float
+    week_change_pct: float
+    signal: str          # "risk-on" | "risk-off" | "neutral"
+
+
+class SectorMomentumOut(BaseModel):
+    sector: str
+    etf: str
+    momentum_5d: float   # percent
+    momentum_20d: float
+    signal: str          # "strong" | "positive" | "neutral" | "negative" | "weak"
+    color: str
+
+
+class ChartPoint(BaseModel):
+    t: str       # ISO timestamp string
+    o: float
+    h: float
+    l: float
+    c: float
+    v: float
+
+
+class ChartOut(BaseModel):
+    ticker: str
+    label: str
+    period: str
+    points: list[ChartPoint]

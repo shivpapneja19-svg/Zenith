@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { fetchBrokers } from '@/app/lib/api'
+import ConnectBrokerButton from './ConnectBrokerButton'
 
 type Broker = {
   name: string
@@ -32,10 +33,7 @@ export default function BrokersStrip() {
         </div>
       ))}
 
-      <button className="flex-[0.6] border border-dashed border-border-base rounded-xl px-3.5 py-2.5 flex items-center justify-center gap-1.5 hover:border-border-hover transition-colors">
-        <span className="text-subtle text-base leading-none">+</span>
-        <span className="text-subtle text-[10px]">Connect Broker</span>
-      </button>
+      <ConnectBrokerButton onSuccess={() => fetchBrokers().then(setBrokers).catch(console.error)} />
     </div>
   )
 }

@@ -1,34 +1,42 @@
-// components/Sidebar.tsx
 'use client'
+
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 
 type Props = {
   onAIOpen: () => void
 }
 
-const NAV_ICONS = [
-  { icon: '⊞', tooltip: 'Dashboard',          active: true  },
-  { icon: '◈', tooltip: 'Markets',             active: false },
-  { icon: '◉', tooltip: 'News Feed',           active: false },
-  { icon: '⊡', tooltip: 'Connected Brokers',   active: false },
+const NAV_ITEMS = [
+  { icon: '⊞', tooltip: 'Dashboard',        href: '/'        },
+  { icon: '◈', tooltip: 'Markets',           href: '/markets' },
+  { icon: '◉', tooltip: 'News Feed',         href: '/news'    },
+  { icon: '⊡', tooltip: 'Connected Brokers', href: '/brokers' },
 ]
 
 export default function Sidebar({ onAIOpen }: Props) {
+  const pathname = usePathname()
+
   return (
     <nav className="w-[52px] bg-panel border-r border-border-base flex flex-col items-center py-3.5 gap-1 flex-shrink-0">
-      {NAV_ICONS.map(({ icon, tooltip, active }) => (
-        <button
-          key={tooltip}
-          data-tooltip={tooltip}
-          aria-label={tooltip}
-          className={`w-9 h-9 rounded-lg flex items-center justify-center text-sm transition-colors
-            ${active
-              ? 'bg-hover text-accent-blue'
-              : 'text-muted hover:bg-hover hover:text-label'
-            }`}
-        >
-          {icon}
-        </button>
-      ))}
+      {NAV_ITEMS.map(({ icon, tooltip, href }) => {
+        const active = pathname === href
+        return (
+          <Link
+            key={href}
+            href={href}
+            data-tooltip={tooltip}
+            aria-label={tooltip}
+            className={`w-9 h-9 rounded-lg flex items-center justify-center text-sm transition-colors
+              ${active
+                ? 'bg-hover text-accent-blue'
+                : 'text-muted hover:bg-hover hover:text-label'
+              }`}
+          >
+            {icon}
+          </Link>
+        )
+      })}
 
       <div className="w-6 h-px bg-border-base my-1" />
 
@@ -42,13 +50,18 @@ export default function Sidebar({ onAIOpen }: Props) {
       </button>
 
       <div className="mt-auto">
-        <button
+        <Link
+          href="/settings"
           data-tooltip="Settings"
           aria-label="Settings"
-          className="w-9 h-9 rounded-lg flex items-center justify-center text-xs text-muted hover:bg-hover hover:text-label transition-colors"
+          className={`w-9 h-9 rounded-lg flex items-center justify-center text-xs transition-colors
+            ${pathname === '/settings'
+              ? 'bg-hover text-accent-blue'
+              : 'text-muted hover:bg-hover hover:text-label'
+            }`}
         >
           ⚙
-        </button>
+        </Link>
       </div>
     </nav>
   )

@@ -1,0 +1,187 @@
+# backend/routers/plaid.py
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from database import get_db
+from deps import get_current_user
+from limiter import limiter
+from models import LinkedBroker, Position, User
+from services.plaid import (
+    create_link_token,
+    encrypt_token,
+    exchange_public_token,
+    fetch_holdings,
+)
+
+router = APIRouter(prefix="/plaid", tags=["plaid"])
+
+
+class ExchangeRequest(BaseModel):
+    public_token: str
+    institution_id: str
+    institution_name: str
+
+
+class BrokerOut(BaseModel):
+    id: int
+    institution_name: str
+    last_synced_at: Optional[datetime]
+
+    model_config = {"from_attributes": True}
+
+
+@router.post("/link-token")
+@limiter.limit("10/minute")
+async def get_link_token(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+):
+    """Create a Plaid Link token so the frontend can open the Plaid widget."""
+    try:
+        link_token = create_link_token(current_user.id)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Plaid error: {exc}")
+    return {"link_token": link_token}
+
+
+@router.post("/exchange")
+@limiter.limit("10/minute")
+async def exchange_token(
+    request: Request,
+    body: ExchangeRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    After user completes Plaid Link, exchange the public_token for a
+    permanent access_token, encrypt it, and sync the user's holdings.
+    """
+    try:
+        result = exchange_public_token(body.public_token)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Plaid exchange failed: {exc}")
+
+    access_token_enc = encrypt_token(result["access_token"])
+    item_id = result["item_id"]
+
+    # Upsert linked broker
+    existing = await db.execute(
+        select(LinkedBroker).where(LinkedBroker.item_id == item_id)
+    )
+    broker = existing.scalar_one_or_none()
+    if broker:
+        broker.access_token_enc = access_token_enc
+        broker.institution_name = body.institution_name
+    else:
+        broker = LinkedBroker(
+            user_id=current_user.id,
+            institution_id=body.institution_id,
+            institution_name=body.institution_name,
+            access_token_enc=access_token_enc,
+            item_id=item_id,
+        )
+        db.add(broker)
+
+    await db.flush()
+
+    # Immediately sync holdings into positions table
+    await _sync_holdings(broker, db)
+    await db.commit()
+
+    return {"detail": f"Linked {body.institution_name} and synced holdings."}
+
+
+@router.post("/sync/{broker_id}")
+@limiter.limit("5/minute")
+async def sync_broker(
+    request: Request,
+    broker_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Manually re-sync holdings for a specific linked broker."""
+    result = await db.execute(
+        select(LinkedBroker).where(
+            LinkedBroker.id == broker_id,
+            LinkedBroker.user_id == current_user.id,
+        )
+    )
+    broker = result.scalar_one_or_none()
+    if not broker:
+        raise HTTPException(status_code=404, detail="Broker not found")
+
+    try:
+        await _sync_holdings(broker, db)
+        await db.commit()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Sync failed: {exc}")
+
+    return {"detail": "Sync complete", "last_synced_at": broker.last_synced_at}
+
+
+@router.get("/brokers", response_model=list[BrokerOut])
+async def list_brokers(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """List all brokers the current user has linked."""
+    result = await db.execute(
+        select(LinkedBroker).where(LinkedBroker.user_id == current_user.id)
+    )
+    return result.scalars().all()
+
+
+@router.delete("/brokers/{broker_id}")
+async def unlink_broker(
+    broker_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Unlink a broker. Removes the encrypted token — Zenith can no longer access that account."""
+    result = await db.execute(
+        select(LinkedBroker).where(
+            LinkedBroker.id == broker_id,
+            LinkedBroker.user_id == current_user.id,
+        )
+    )
+    broker = result.scalar_one_or_none()
+    if not broker:
+        raise HTTPException(status_code=404, detail="Broker not found")
+    await db.delete(broker)
+    await db.commit()
+    return {"detail": f"Unlinked {broker.institution_name}"}
+
+
+# ─── Internal ─────────────────────────────────────────────────────────────────
+
+async def _sync_holdings(broker: LinkedBroker, db: AsyncSession):
+    """Fetch holdings from Plaid and upsert into positions table for this user."""
+    holdings = fetch_holdings(broker.access_token_enc)
+
+    for h in holdings:
+        existing = await db.execute(
+            select(Position).where(
+                Position.user_id == broker.user_id,
+                Position.ticker == h["ticker"],
+            )
+        )
+        pos = existing.scalar_one_or_none()
+        if pos:
+            pos.shares = int(h["shares"])
+            pos.company = h["company"]
+        else:
+            db.add(Position(
+                user_id=broker.user_id,
+                ticker=h["ticker"],
+                company=h["company"],
+                shares=int(h["shares"]),
+            ))
+
+    broker.last_synced_at = datetime.now(timezone.utc)

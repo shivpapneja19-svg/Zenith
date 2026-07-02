@@ -4,19 +4,24 @@ import { useState, useEffect } from 'react'
 import type { Position } from '@/data/mock'
 import { fetchPositions } from '@/app/lib/api'
 
-const SIGNAL_STYLES = {
-  buy:   { label: 'BUY',   bg: 'bg-gain/10',   border: 'border-gain/30',   text: 'text-gain'       },
-  hold:  { label: 'HOLD',  bg: 'bg-amber-400/10', border: 'border-amber-400/30', text: 'text-amber-400' },
-  sell:  { label: 'SELL',  bg: 'bg-loss/10',   border: 'border-loss/30',   text: 'text-loss'       },
-  watch: { label: 'WATCH', bg: 'bg-subtle/10', border: 'border-border-base', text: 'text-muted'     },
+const SIGNAL_STYLES: Record<string, { label: string; bg: string; border: string; text: string }> = {
+  'strong-buy': { label: 'STR BUY', bg: 'bg-gain/20',      border: 'border-gain/50',        text: 'text-gain'       },
+  'buy':        { label: 'BUY',     bg: 'bg-gain/10',      border: 'border-gain/30',        text: 'text-gain'       },
+  'hold':       { label: 'HOLD',    bg: 'bg-amber-400/10', border: 'border-amber-400/30',   text: 'text-amber-400'  },
+  'watch':      { label: 'WATCH',   bg: 'bg-subtle/10',    border: 'border-border-base',    text: 'text-muted'      },
+  'sell':       { label: 'SELL',    bg: 'bg-loss/10',      border: 'border-loss/30',        text: 'text-loss'       },
 }
+const SIGNAL_FALLBACK = { label: 'HOLD', bg: 'bg-amber-400/10', border: 'border-amber-400/30', text: 'text-amber-400' }
 
-const CROWD_STYLES = {
-  unique:    { text: 'text-gain',       bar: 'bg-gain'       },
-  moderate:  { text: 'text-amber-400',  bar: 'bg-amber-400'  },
-  crowded:   { text: 'text-orange-400', bar: 'bg-orange-400' },
-  saturated: { text: 'text-loss',       bar: 'bg-loss'       },
+const CROWD_STYLES: Record<string, { text: string; bar: string }> = {
+  'contrarian':    { text: 'text-gain',       bar: 'bg-gain'       },
+  'unique':        { text: 'text-gain',       bar: 'bg-gain'       },
+  'moderate':      { text: 'text-amber-400',  bar: 'bg-amber-400'  },
+  'crowded':       { text: 'text-orange-400', bar: 'bg-orange-400' },
+  'very crowded':  { text: 'text-loss',       bar: 'bg-loss'       },
+  'saturated':     { text: 'text-loss',       bar: 'bg-loss'       },
 }
+const CROWD_FALLBACK = { text: 'text-amber-400', bar: 'bg-amber-400' }
 
 function XSEDrawer({ pos }: { pos: Position }) {
   return (
@@ -72,8 +77,8 @@ function XSEDrawer({ pos }: { pos: Position }) {
 
 function PositionRow({ pos }: { pos: Position }) {
   const [expanded, setExpanded] = useState(false)
-  const signal = SIGNAL_STYLES[pos.signal]
-  const crowd = CROWD_STYLES[pos.crowdLabel]
+  const signal = SIGNAL_STYLES[pos.signal] ?? SIGNAL_FALLBACK
+  const crowd = CROWD_STYLES[pos.crowdLabel] ?? CROWD_FALLBACK
 
   return (
     <>

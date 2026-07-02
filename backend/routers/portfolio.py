@@ -5,7 +5,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
-from models import Position, Broker
+from deps import get_current_user
+from models import Position, Broker, LinkedBroker, User
 from schemas import PositionOut, BrokerOut
 from services.alpha_vantage import get_batch_quotes
 from services.signals import get_batch_signals
@@ -14,8 +15,13 @@ router = APIRouter(tags=["portfolio"])
 
 
 @router.get("/portfolio/positions", response_model=list[PositionOut])
-async def list_positions(db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Position))
+async def list_positions(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    result = await db.execute(
+        select(Position).where(Position.user_id == current_user.id)
+    )
     positions = result.scalars().all()
     tickers = [p.ticker for p in positions]
 
@@ -52,14 +58,19 @@ async def list_positions(db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/portfolio/brokers", response_model=list[BrokerOut])
-async def list_brokers(db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Broker))
+async def list_brokers(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    result = await db.execute(
+        select(LinkedBroker).where(LinkedBroker.user_id == current_user.id)
+    )
     brokers = result.scalars().all()
     return [
         BrokerOut(
-            name=b.name,
-            accounts_label=b.accounts_label,
-            value=f"${b.value_usd:,.0f}",
+            name=b.institution_name,
+            accounts_label="linked",
+            value="—",
         )
         for b in brokers
     ]

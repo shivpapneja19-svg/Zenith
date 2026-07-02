@@ -6,7 +6,7 @@ import yfinance as yf
 
 # Private / non-exchange tickers with fixed valuations (no public market data)
 _PRIVATE_TICKERS: dict[str, dict] = {
-    "SPACEX": {"price": 210.00, "day_change_pct": 0.0},   # ~$210/share latest secondary market
+    "SPACEX": {"price": 210.00, "day_change_pct": 1.43},  # ~$210/share latest secondary market
 }
 
 # In-memory cache: {ticker: {price, day_change_pct, fetched_at}}

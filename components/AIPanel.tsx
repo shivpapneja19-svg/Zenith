@@ -13,20 +13,21 @@ type AgentId = 'analyst' | 'researcher' | 'valuation' | 'model_builder'
 type Message = {
   role: 'user' | 'assistant'
   content: string
+  streaming?: boolean
 }
 
 const AGENTS: { id: AgentId; label: string; shortLabel: string; tooltip: string; icon: string }[] = [
-  { id: 'analyst',       label: 'Portfolio Analyst',  shortLabel: 'Analyst',   tooltip: 'Allocation, risk, rebalancing',        icon: '◈' },
-  { id: 'researcher',    label: 'Market Researcher',  shortLabel: 'Research',  tooltip: 'Macro, sectors, market movements',     icon: '◎' },
-  { id: 'valuation',     label: 'Valuation Expert',   shortLabel: 'Valuation', tooltip: 'DCF, P/E, comps, fair value',          icon: '◇' },
+  { id: 'analyst',       label: 'Portfolio Analyst',  shortLabel: 'Analyst',   tooltip: 'Allocation, risk, rebalancing',         icon: '◈' },
+  { id: 'researcher',    label: 'Market Researcher',  shortLabel: 'Research',  tooltip: 'Macro, sectors, market movements',      icon: '◎' },
+  { id: 'valuation',     label: 'Valuation Expert',   shortLabel: 'Valuation', tooltip: 'DCF, P/E, comps, fair value',           icon: '◇' },
   { id: 'model_builder', label: 'Model Builder',      shortLabel: 'Models',    tooltip: 'Scenarios, sizing, sensitivity tables', icon: '◆' },
 ]
 
 const SUGGESTIONS: Record<AgentId, string[]> = {
   analyst:       ['What are my biggest concentration risks?', 'How should I rebalance today?', 'Which positions are dragging returns?'],
-  researcher:    ['What is the current macro regime?', 'Which of my holdings benefit from rate cuts?', 'Explain recent tech sector rotation'],
-  valuation:     ['Is NVDA overvalued at current price?', 'Run a DCF on MSFT', 'Compare AMZN vs GOOGL on EV/EBITDA'],
-  model_builder: ['Build a bull/base/bear scenario for my portfolio', 'Size my TSLA position using Kelly Criterion', 'Model NVDA earnings sensitivity'],
+  researcher:    ["What's the macro regime right now?", 'Which holdings benefit from rate cuts?', 'Walk me through the tech sector rotation'],
+  valuation:     ['Is NVDA overvalued at this price?', 'Run a quick DCF on MSFT', 'Compare AMZN and GOOGL on EV/EBITDA'],
+  model_builder: ['Build a bull/base/bear for my portfolio', 'Size my TSLA position using Kelly', 'Model NVDA earnings sensitivity'],
 }
 
 const REGIME_COLOR: Record<string, string> = {
@@ -35,24 +36,30 @@ const REGIME_COLOR: Record<string, string> = {
   'neutral':  'text-muted',
 }
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:8000'
+const API_BASE = 'http://localhost:8000'
+
+// 1 char per 38ms ≈ 26 chars/sec — feels like a fast human typist
+const DRIP_INTERVAL_MS = 38
+const DRIP_CHARS_PER_TICK = 1
 
 export default function AIPanel({ open, onClose }: Props) {
   const [activeAgent, setActiveAgent] = useState<AgentId>('analyst')
   const [input, setInput] = useState('')
   const [isStreaming, setIsStreaming] = useState(false)
 
-  // Conversation history per agent
   const [histories, setHistories] = useState<Record<AgentId, Message[]>>({
-    analyst: [],
-    researcher: [],
-    valuation: [],
-    model_builder: [],
+    analyst: [], researcher: [], valuation: [], model_builder: [],
   })
 
-  const messagesEndRef = useRef<HTMLDivElement>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
-  const abortRef = useRef<AbortController | null>(null)
+  const messagesEndRef  = useRef<HTMLDivElement>(null)
+  const inputRef        = useRef<HTMLInputElement>(null)
+  const abortRef        = useRef<AbortController | null>(null)
+
+  // Drip state — all refs so the interval closure always sees current values
+  const queueRef        = useRef<string>('')       // unrendered chars from stream
+  const fetchDoneRef    = useRef(false)            // true once fetch loop ends
+  const dripAgentRef    = useRef<AgentId>('analyst')
+  const dripIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const messages = histories[activeAgent]
 
@@ -64,30 +71,78 @@ export default function AIPanel({ open, onClose }: Props) {
     if (open) inputRef.current?.focus()
   }, [open, activeAgent])
 
-  // Cancel stream on panel close
   useEffect(() => {
     if (!open) abortRef.current?.abort()
   }, [open])
 
+  function stopDrip() {
+    if (dripIntervalRef.current) {
+      clearInterval(dripIntervalRef.current)
+      dripIntervalRef.current = null
+    }
+  }
+
+  function startDrip(agent: AgentId) {
+    stopDrip()
+    dripAgentRef.current = agent
+    dripIntervalRef.current = setInterval(() => {
+      // Nothing left to render
+      if (queueRef.current.length === 0) {
+        // If fetch is also done, we're finished
+        if (fetchDoneRef.current) {
+          stopDrip()
+          setHistories((prev) => {
+            const hist = [...prev[dripAgentRef.current]]
+            const last = hist[hist.length - 1]
+            if (last?.role === 'assistant' && last.streaming) {
+              hist[hist.length - 1] = { ...last, streaming: false }
+            }
+            return { ...prev, [dripAgentRef.current]: hist }
+          })
+          setIsStreaming(false)
+        }
+        return
+      }
+
+      // Pop chars from queue
+      const chars = queueRef.current.slice(0, DRIP_CHARS_PER_TICK)
+      queueRef.current = queueRef.current.slice(DRIP_CHARS_PER_TICK)
+
+      setHistories((prev) => {
+        const hist = [...prev[dripAgentRef.current]]
+        const last = hist[hist.length - 1]
+        if (last?.role === 'assistant') {
+          hist[hist.length - 1] = { ...last, content: last.content + chars }
+        }
+        return { ...prev, [dripAgentRef.current]: hist }
+      })
+    }, DRIP_INTERVAL_MS)
+  }
+
   async function sendMessage(text: string) {
     if (!text.trim() || isStreaming) return
 
+    const agent = activeAgent
     const userMsg: Message = { role: 'user', content: text.trim() }
-    const updatedHistory = [...messages, userMsg]
+    const updatedHistory = [...histories[agent], userMsg]
 
-    setHistories((prev) => ({ ...prev, [activeAgent]: updatedHistory }))
+    // Reset drip state
+    stopDrip()
+    queueRef.current = ''
+    fetchDoneRef.current = false
+
+    setHistories((prev) => ({
+      ...prev,
+      [agent]: [...updatedHistory, { role: 'assistant', content: '', streaming: true }],
+    }))
     setInput('')
     setIsStreaming(true)
 
-    // Placeholder assistant message that we'll stream into
-    const assistantMsg: Message = { role: 'assistant', content: '' }
-    setHistories((prev) => ({
-      ...prev,
-      [activeAgent]: [...updatedHistory, assistantMsg],
-    }))
-
     const abort = new AbortController()
     abortRef.current = abort
+
+    // Start the drip immediately — it'll wait until queue fills
+    startDrip(agent)
 
     try {
       const res = await fetch(`${API_BASE}/api/v1/agents/chat`, {
@@ -95,48 +150,55 @@ export default function AIPanel({ open, onClose }: Props) {
         headers: { 'Content-Type': 'application/json' },
         signal: abort.signal,
         body: JSON.stringify({
-          agent_id: activeAgent,
-          messages: updatedHistory,
+          agent_id: agent,
+          messages: updatedHistory.map(({ role, content }) => ({ role, content })),
         }),
       })
 
-      if (!res.ok || !res.body) {
-        throw new Error(`API error ${res.status}`)
-      }
+      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`)
 
-      const reader = res.body.getReader()
+      const reader  = res.body.getReader()
       const decoder = new TextDecoder()
 
       while (true) {
         const { done, value } = await reader.read()
         if (done) break
-        const chunk = decoder.decode(value, { stream: true })
+        // Push into queue — drip interval will render it smoothly
+        queueRef.current += decoder.decode(value, { stream: true })
+      }
 
+      // Signal drip that no more data is coming; it'll stop itself when queue empties
+      fetchDoneRef.current = true
+
+    } catch (err: unknown) {
+      stopDrip()
+      queueRef.current = ''
+      fetchDoneRef.current = true
+
+      if (err instanceof Error && err.name === 'AbortError') {
         setHistories((prev) => {
-          const hist = [...prev[activeAgent]]
+          const hist = [...prev[agent]]
+          const last = hist[hist.length - 1]
+          if (last?.role === 'assistant') hist[hist.length - 1] = { ...last, streaming: false }
+          return { ...prev, [agent]: hist }
+        })
+      } else {
+        setHistories((prev) => {
+          const hist = [...prev[agent]]
           const last = hist[hist.length - 1]
           if (last?.role === 'assistant') {
-            hist[hist.length - 1] = { ...last, content: last.content + chunk }
+            hist[hist.length - 1] = {
+              ...last,
+              content: last.content || "Hmm, can't reach the backend — make sure it's running on port 8000.",
+              streaming: false,
+            }
           }
-          return { ...prev, [activeAgent]: hist }
+          return { ...prev, [agent]: hist }
         })
       }
-    } catch (err: unknown) {
-      if (err instanceof Error && err.name === 'AbortError') return
-      setHistories((prev) => {
-        const hist = [...prev[activeAgent]]
-        const last = hist[hist.length - 1]
-        if (last?.role === 'assistant') {
-          hist[hist.length - 1] = {
-            ...last,
-            content: last.content || '⚠ Failed to reach Zenith backend. Is it running?',
-          }
-        }
-        return { ...prev, [activeAgent]: hist }
-      })
-    } finally {
       setIsStreaming(false)
     }
+    // Note: no finally — isStreaming is cleared by the drip when queue empties
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
@@ -147,14 +209,18 @@ export default function AIPanel({ open, onClose }: Props) {
   }
 
   function clearHistory() {
+    stopDrip()
+    queueRef.current = ''
     setHistories((prev) => ({ ...prev, [activeAgent]: [] }))
   }
+
+  // Clean up interval on unmount
+  useEffect(() => () => stopDrip(), [])
 
   const agent = AGENTS.find((a) => a.id === activeAgent)!
 
   return (
     <>
-      {/* Backdrop */}
       <div
         className={`fixed inset-0 bg-black/50 z-40 transition-opacity duration-200
           ${open ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}`}
@@ -180,19 +246,13 @@ export default function AIPanel({ open, onClose }: Props) {
           </div>
           <div className="ml-auto flex items-center gap-1">
             {messages.length > 0 && (
-              <button
-                onClick={clearHistory}
-                title="Clear conversation"
-                className="w-6 h-6 rounded-md flex items-center justify-center text-muted hover:bg-hover hover:text-label transition-colors text-[10px]"
-              >
+              <button onClick={clearHistory} title="Clear conversation"
+                className="w-6 h-6 rounded-md flex items-center justify-center text-muted hover:bg-hover hover:text-label transition-colors text-[10px]">
                 ↺
               </button>
             )}
-            <button
-              onClick={onClose}
-              aria-label="Close AI panel"
-              className="w-6 h-6 rounded-md flex items-center justify-center text-muted hover:bg-hover hover:text-label transition-colors text-sm"
-            >
+            <button onClick={onClose} aria-label="Close AI panel"
+              className="w-6 h-6 rounded-md flex items-center justify-center text-muted hover:bg-hover hover:text-label transition-colors text-sm">
               ✕
             </button>
           </div>
@@ -201,36 +261,27 @@ export default function AIPanel({ open, onClose }: Props) {
         {/* Agent tabs */}
         <div className="flex border-b border-border-base flex-shrink-0">
           {AGENTS.map((a) => (
-            <button
-              key={a.id}
-              onClick={() => setActiveAgent(a.id)}
-              title={a.tooltip}
+            <button key={a.id} onClick={() => setActiveAgent(a.id)} title={a.tooltip}
               className={`flex-1 py-2 text-[8.5px] font-semibold uppercase tracking-[0.8px] transition-colors
-                ${activeAgent === a.id
-                  ? 'text-accent-blue border-b-2 border-accent-blue bg-hover'
-                  : 'text-muted hover:text-label'
-                }`}
-            >
+                ${activeAgent === a.id ? 'text-accent-blue border-b-2 border-accent-blue bg-hover' : 'text-muted hover:text-label'}`}>
               <span className="mr-1 opacity-60">{a.icon}</span>{a.shortLabel}
             </button>
           ))}
         </div>
 
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-3.5 flex flex-col gap-2.5">
+        <div className="flex-1 overflow-y-auto p-3.5 flex flex-col gap-3">
           {messages.length === 0 && (
             <div className="flex flex-col items-center justify-center h-full gap-3 pb-8">
               <div className="text-[32px] opacity-10">{agent.icon}</div>
-              <div className="text-muted text-[10px] font-sans text-center leading-relaxed max-w-[240px]">
-                {agent.tooltip}
-              </div>
+              <div className="text-muted text-[10px] font-sans text-center leading-relaxed max-w-[240px]">{agent.tooltip}</div>
             </div>
           )}
 
           {messages.map((msg, i) =>
             msg.role === 'user' ? (
               <div key={i} className="flex justify-end">
-                <div className="bg-[#172033] border border-[#1e3a5f] rounded-[10px_10px_3px_10px] px-3 py-2 max-w-[82%] text-body text-[11px] leading-[1.5] font-sans">
+                <div className="bg-[#172033] border border-[#1e3a5f] rounded-[10px_10px_3px_10px] px-3 py-2 max-w-[82%] text-body text-[11px] leading-[1.6] font-sans">
                   {msg.content}
                 </div>
               </div>
@@ -239,10 +290,23 @@ export default function AIPanel({ open, onClose }: Props) {
                 <div className="w-[22px] h-[22px] rounded-md bg-gradient-to-br from-[#1a3a6b] to-[#172033] border border-[#1e3a5f] flex items-center justify-center text-accent-blue text-[9px] flex-shrink-0 mt-0.5">
                   {agent.icon}
                 </div>
-                <div className="bg-card border border-border-base rounded-[3px_10px_10px_10px] px-3 py-2.5 text-body text-[11px] leading-[1.6] font-sans whitespace-pre-wrap flex-1 min-w-0">
-                  {msg.content}
-                  {isStreaming && i === messages.length - 1 && (
-                    <span className="inline-block w-[6px] h-[11px] bg-accent-blue ml-0.5 animate-pulse rounded-sm" />
+                <div className="bg-card border border-border-base rounded-[3px_10px_10px_10px] px-3 py-2.5 flex-1 min-w-0">
+                  {msg.streaming && !msg.content ? (
+                    /* Thinking dots before first token */
+                    <span className="flex gap-[5px] items-center h-[18px]">
+                      {[0, 160, 320].map((delay) => (
+                        <span key={delay} className="w-[5px] h-[5px] rounded-full bg-muted/50 animate-bounce"
+                          style={{ animationDelay: `${delay}ms`, animationDuration: '1s' }} />
+                      ))}
+                    </span>
+                  ) : (
+                    <p className="text-body text-[11px] leading-[1.75] font-sans whitespace-pre-wrap m-0">
+                      {msg.content}
+                      {msg.streaming && (
+                        <span className="inline-block w-[2px] h-[13px] bg-accent-blue/70 ml-[2px] align-middle rounded-full"
+                          style={{ animation: 'cursor-blink 1s step-start infinite' }} />
+                      )}
+                    </p>
                   )}
                 </div>
               </div>
@@ -251,23 +315,20 @@ export default function AIPanel({ open, onClose }: Props) {
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Suggestion chips — only when no history */}
+        {/* Suggestion chips */}
         {messages.length === 0 && (
           <div className="px-3.5 pb-2.5 flex flex-col gap-1.5 flex-shrink-0">
             <span className="text-subtle text-[8px] uppercase tracking-[1px] font-sans">Try asking</span>
             {SUGGESTIONS[activeAgent].map((s) => (
-              <button
-                key={s}
-                onClick={() => sendMessage(s)}
-                className="bg-card border border-border-base rounded-md px-2.5 py-1.5 text-dim text-[10px] font-sans text-left hover:border-border-hover hover:text-label transition-colors"
-              >
+              <button key={s} onClick={() => sendMessage(s)}
+                className="bg-card border border-border-base rounded-md px-2.5 py-1.5 text-dim text-[10px] font-sans text-left hover:border-border-hover hover:text-label transition-colors">
                 {s}
               </button>
             ))}
           </div>
         )}
 
-        {/* Input bar */}
+        {/* Input */}
         <div className="px-3.5 py-3 border-t border-border-base flex gap-2 items-center flex-shrink-0">
           <input
             ref={inputRef}
@@ -281,17 +342,20 @@ export default function AIPanel({ open, onClose }: Props) {
           />
           <button
             onClick={() => isStreaming ? abortRef.current?.abort() : sendMessage(input)}
-            aria-label={isStreaming ? 'Stop' : 'Send message'}
+            aria-label={isStreaming ? 'Stop' : 'Send'}
             className={`w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs transition-colors
-              ${isStreaming
-                ? 'bg-loss/80 hover:bg-loss'
-                : 'bg-accent-blue hover:bg-accent-blue/80'
-              }`}
-          >
+              ${isStreaming ? 'bg-loss/80 hover:bg-loss' : 'bg-accent-blue hover:bg-accent-blue/80'}`}>
             {isStreaming ? '■' : '↑'}
           </button>
         </div>
       </aside>
+
+      <style>{`
+        @keyframes cursor-blink {
+          0%, 100% { opacity: 1; }
+          50%       { opacity: 0; }
+        }
+      `}</style>
     </>
   )
 }
