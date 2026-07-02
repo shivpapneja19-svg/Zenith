@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { MARKET_REGIME } from '@/data/mock'
+import { streamChat, streamBriefing } from '@/app/lib/api'
+import { getAccessToken } from '@/app/lib/auth'
 
 type Props = {
   open: boolean
@@ -29,14 +30,6 @@ const SUGGESTIONS: Record<AgentId, string[]> = {
   valuation:     ['Is NVDA overvalued at this price?', 'Run a quick DCF on MSFT', 'Compare AMZN and GOOGL on EV/EBITDA'],
   model_builder: ['Build a bull/base/bear for my portfolio', 'Size my TSLA position using Kelly', 'Model NVDA earnings sensitivity'],
 }
-
-const REGIME_COLOR: Record<string, string> = {
-  'risk-on':  'text-gain',
-  'risk-off': 'text-loss',
-  'neutral':  'text-muted',
-}
-
-const API_BASE = 'http://localhost:8000'
 
 // 1 char per 38ms ≈ 26 chars/sec — feels like a fast human typist
 const DRIP_INTERVAL_MS = 38
@@ -72,7 +65,11 @@ export default function AIPanel({ open, onClose }: Props) {
   }, [open, activeAgent])
 
   useEffect(() => {
-    if (!open) abortRef.current?.abort()
+    if (!open) { abortRef.current?.abort(); return }
+    // Auto-run morning briefing when panel opens and analyst has no history yet
+    if (open && histories.analyst.length === 0) {
+      runBriefing()
+    }
   }, [open])
 
   function stopDrip() {
@@ -119,6 +116,34 @@ export default function AIPanel({ open, onClose }: Props) {
     }, DRIP_INTERVAL_MS)
   }
 
+  async function runBriefing() {
+    if (isStreaming) return
+    const agent: AgentId = 'analyst'
+    stopDrip()
+    queueRef.current = ''
+    fetchDoneRef.current = false
+    setHistories((prev) => ({
+      ...prev,
+      [agent]: [{ role: 'assistant', content: '', streaming: true }],
+    }))
+    setIsStreaming(true)
+    startDrip(agent)
+    try {
+      for await (const chunk of streamBriefing()) {
+        queueRef.current += chunk
+      }
+      fetchDoneRef.current = true
+    } catch {
+      stopDrip()
+      fetchDoneRef.current = true
+      setHistories((prev) => ({
+        ...prev,
+        [agent]: [{ role: 'assistant', content: "Couldn't load briefing — check your connection.", streaming: false }],
+      }))
+      setIsStreaming(false)
+    }
+  }
+
   async function sendMessage(text: string) {
     if (!text.trim() || isStreaming) return
 
@@ -126,7 +151,6 @@ export default function AIPanel({ open, onClose }: Props) {
     const userMsg: Message = { role: 'user', content: text.trim() }
     const updatedHistory = [...histories[agent], userMsg]
 
-    // Reset drip state
     stopDrip()
     queueRef.current = ''
     fetchDoneRef.current = false
@@ -137,59 +161,29 @@ export default function AIPanel({ open, onClose }: Props) {
     }))
     setInput('')
     setIsStreaming(true)
-
-    const abort = new AbortController()
-    abortRef.current = abort
-
-    // Start the drip immediately — it'll wait until queue fills
     startDrip(agent)
 
     try {
-      const res = await fetch(`${API_BASE}/api/v1/agents/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: abort.signal,
-        body: JSON.stringify({
-          agent_id: agent,
-          messages: updatedHistory.map(({ role, content }) => ({ role, content })),
-        }),
-      })
-
-      if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`)
-
-      const reader  = res.body.getReader()
-      const decoder = new TextDecoder()
-
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        // Push into queue — drip interval will render it smoothly
-        queueRef.current += decoder.decode(value, { stream: true })
+      for await (const chunk of streamChat(
+        agent,
+        updatedHistory.map(({ role, content }) => ({ role, content })),
+      )) {
+        queueRef.current += chunk
       }
-
-      // Signal drip that no more data is coming; it'll stop itself when queue empties
       fetchDoneRef.current = true
-
     } catch (err: unknown) {
       stopDrip()
       queueRef.current = ''
       fetchDoneRef.current = true
 
-      if (err instanceof Error && err.name === 'AbortError') {
-        setHistories((prev) => {
-          const hist = [...prev[agent]]
-          const last = hist[hist.length - 1]
-          if (last?.role === 'assistant') hist[hist.length - 1] = { ...last, streaming: false }
-          return { ...prev, [agent]: hist }
-        })
-      } else {
+      if (!(err instanceof Error && err.name === 'AbortError')) {
         setHistories((prev) => {
           const hist = [...prev[agent]]
           const last = hist[hist.length - 1]
           if (last?.role === 'assistant') {
             hist[hist.length - 1] = {
               ...last,
-              content: last.content || "Hmm, can't reach the backend — make sure it's running on port 8000.",
+              content: last.content || "Hmm, can't reach the backend — make sure it's running.",
               streaming: false,
             }
           }
@@ -240,8 +234,8 @@ export default function AIPanel({ open, onClose }: Props) {
           </div>
           <div>
             <div className="text-bright text-[11px] font-bold tracking-[0.5px]">{agent.label}</div>
-            <div className={`text-[9px] font-sans ${REGIME_COLOR[MARKET_REGIME.sentiment]}`}>
-              {MARKET_REGIME.trend.toUpperCase()} · {MARKET_REGIME.volatility.toUpperCase()} VOL · {MARKET_REGIME.sentiment.toUpperCase()}
+            <div className="text-[9px] font-sans text-subtle">
+              AI · Live Portfolio Context
             </div>
           </div>
           <div className="ml-auto flex items-center gap-1">

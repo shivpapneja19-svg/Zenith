@@ -94,12 +94,24 @@ export async function* streamChat(
   agentId: string,
   messages: ChatMessage[],
 ): AsyncGenerator<string> {
-  const res = await fetch(`${BASE}/agents/chat`, {
+  const res = await authFetch(`${BASE}/agents/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ agent_id: agentId, messages }),
   })
   if (!res.ok || !res.body) throw new Error("Chat failed")
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    yield decoder.decode(value)
+  }
+}
+
+export async function* streamBriefing(): AsyncGenerator<string> {
+  const res = await authFetch(`${BASE}/agents/briefing`)
+  if (!res.ok || !res.body) throw new Error("Briefing failed")
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
   while (true) {
