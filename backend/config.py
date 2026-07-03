@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     alpha_vantage_api_key: str = ""
     finnhub_api_key: str = ""
-    cors_origins: list[str] = ["http://localhost:3000"]
+    cors_origins: list[str] = ["http://localhost:3000", "http://localhost:3100"]
     news_refresh_minutes: int = 30
     secret_key: str = "change-me-in-production"
     access_token_expire_minutes: int = 15
@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     plaid_env: str = "sandbox"          # sandbox | development | production
     # AES-256 encryption key for Plaid tokens (32 bytes hex)
     encryption_key: str = ""
+    # Google OAuth (Sign in with Google)
+    google_client_id: str = ""
 
 
 settings = Settings()

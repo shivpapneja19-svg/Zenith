@@ -11,7 +11,9 @@ from limiter import limiter
 from database import get_db
 from deps import get_current_user
 from models import User, RefreshToken
-from schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserOut
+import httpx
+
+from schemas.auth import GoogleAuthRequest, LoginRequest, RegisterRequest, TokenResponse, UserOut
 from services.auth import (
     create_access_token,
     generate_refresh_token,
@@ -67,8 +69,71 @@ async def register(request: Request, body: RegisterRequest, response: Response, 
 async def login(request: Request, body: LoginRequest, response: Response, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(User).where(User.email == body.email))
     user = result.scalar_one_or_none()
-    if not user or not verify_password(body.password, user.password_hash):
+    if not user or not user.password_hash:
+        # No password on file (OAuth-only account) or unknown email
         raise HTTPException(status_code=401, detail="Invalid credentials")
+    if not verify_password(body.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Invalid credentials")
+
+    raw_rt, hashed_rt = generate_refresh_token()
+    db.add(RefreshToken(
+        token_hash=hashed_rt,
+        user_id=user.id,
+        expires_at=refresh_token_expiry(),
+        created_at=datetime.now(timezone.utc),
+    ))
+    await db.commit()
+
+    response.set_cookie(_COOKIE, raw_rt, **_COOKIE_OPTS)
+    return TokenResponse(access_token=create_access_token(user.id, user.email))
+
+
+@router.post("/google", response_model=TokenResponse)
+async def google_auth(
+    body: GoogleAuthRequest,
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Sign in / sign up with Google. Verifies the Google ID token, then
+    finds or creates the matching Zenith account and issues the same
+    JWT + rotating refresh cookie as password login.
+    """
+    if not settings.google_client_id:
+        raise HTTPException(status_code=503, detail="Google sign-in not configured")
+
+    # Verify the token with Google
+    async with httpx.AsyncClient(timeout=8.0) as client:
+        resp = await client.get(
+            "https://oauth2.googleapis.com/tokeninfo",
+            params={"id_token": body.credential},
+        )
+    if resp.status_code != 200:
+        raise HTTPException(status_code=401, detail="Invalid Google token")
+    info = resp.json()
+
+    # The token must be issued for OUR client id and carry a verified email
+    if info.get("aud") != settings.google_client_id:
+        raise HTTPException(status_code=401, detail="Google token audience mismatch")
+    if info.get("email_verified") not in ("true", True):
+        raise HTTPException(status_code=401, detail="Google email not verified")
+
+    email = info["email"].lower()
+    full_name = info.get("name", "")
+
+    result = await db.execute(select(User).where(User.email == email))
+    user = result.scalar_one_or_none()
+    if user is None:
+        user = User(
+            email=email,
+            password_hash="",          # OAuth-only: no password login
+            full_name=full_name,
+            auth_provider="google",
+        )
+        db.add(user)
+        await db.flush()
+    elif not user.full_name and full_name:
+        user.full_name = full_name
 
     raw_rt, hashed_rt = generate_refresh_token()
     db.add(RefreshToken(
