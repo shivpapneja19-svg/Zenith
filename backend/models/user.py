@@ -16,6 +16,9 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(String(128), default="")
     # None = email/password, "google" | "apple" = social login
     auth_provider: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    # "free" | "operator" | "quant" — drives feature gating
+    subscription_tier: Mapped[str] = mapped_column(String(16), default="free", server_default="free")
+    stripe_customer_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     is_active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

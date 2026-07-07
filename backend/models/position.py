@@ -15,5 +15,7 @@ class Position(Base):
     user_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
     ticker: Mapped[str] = mapped_column(String(16))
     company: Mapped[str] = mapped_column(String(128))
-    shares: Mapped[int] = mapped_column()
+    shares: Mapped[float] = mapped_column(default=0.0)
+    value_usd: Mapped[Optional[float]] = mapped_column(nullable=True)
+    avg_cost: Mapped[Optional[float]] = mapped_column(nullable=True)
     color: Mapped[str] = mapped_column(String(16), default="#4a9eff")

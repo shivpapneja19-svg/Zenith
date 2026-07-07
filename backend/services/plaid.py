@@ -104,11 +104,14 @@ def fetch_holdings(access_token_enc: str) -> list[dict]:
     for h in resp["holdings"]:
         sec = securities.get(h["security_id"], {})
         ticker = sec.get("ticker_symbol") or sec.get("name", "UNKNOWN")
+        quantity = float(h.get("quantity", 0))
+        cost_basis = h.get("cost_basis")
         holdings.append({
             "ticker": ticker.upper(),
             "company": sec.get("name", ticker),
-            "shares": float(h.get("quantity", 0)),
+            "shares": quantity,
             "value_usd": float(h.get("institution_value", 0)),
+            "avg_cost": float(cost_basis) / quantity if cost_basis and quantity else None,
         })
 
     return holdings

@@ -22,6 +22,14 @@ class Settings(BaseSettings):
     encryption_key: str = ""
     # Google OAuth (Sign in with Google)
     google_client_id: str = ""
+    # Stripe billing (dormant until keys are set)
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
+    stripe_price_operator_monthly: str = ""
+    stripe_price_operator_yearly: str = ""
+    stripe_price_quant_monthly: str = ""
+    stripe_price_quant_yearly: str = ""
+    frontend_url: str = "http://localhost:3100"
 
 
 settings = Settings()

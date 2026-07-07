@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react'
 import ZenithLogo from '@/components/ZenithLogo'
 import { fetchRegime } from '@/app/lib/api'
+import { fetchUnreadCount } from '@/app/lib/alerts-api'
+import AlertsPanel from '@/components/AlertsPanel'
 
 type MarketRegime = {
   trend: string
@@ -34,9 +36,16 @@ const SENTIMENT_COLOR: Record<string, string> = {
 export default function TopBar() {
   const [regime, setRegime] = useState<MarketRegime | null>(null)
   const [time, setTime] = useState('')
+  const [unread, setUnread] = useState(0)
+  const [alertsOpen, setAlertsOpen] = useState(false)
 
   useEffect(() => {
     fetchRegime().then(setRegime).catch(console.error)
+    // Poll unread alert count every 60s
+    const pollUnread = () => fetchUnreadCount().then(setUnread).catch(() => {})
+    pollUnread()
+    const unreadInterval = setInterval(pollUnread, 60_000)
+
     const tick = () => {
       const now = new Date()
       const etHour = (now.getUTCHours() - 4 + 24) % 24
@@ -44,7 +53,7 @@ export default function TopBar() {
     }
     tick()
     const interval = setInterval(tick, 60_000)
-    return () => clearInterval(interval)
+    return () => { clearInterval(interval); clearInterval(unreadInterval) }
   }, [])
 
   return (
@@ -76,13 +85,37 @@ export default function TopBar() {
         </div>
       )}
 
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-3">
+        {/* Bell icon */}
+        <button
+          onClick={() => setAlertsOpen(true)}
+          className="relative p-1.5 rounded-lg hover:bg-hover transition-colors"
+          title="Alerts"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+            className="text-subtle hover:text-body transition-colors">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          {unread > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 bg-loss text-white text-[8px] font-bold rounded-full min-w-[14px] h-[14px] flex items-center justify-center px-0.5 leading-none">
+              {unread > 99 ? '99+' : unread}
+            </span>
+          )}
+        </button>
+
         <div className="flex items-center gap-1.5 bg-gain/10 border border-gain/25 rounded-full px-2.5 py-0.5">
           <span className="w-1.5 h-1.5 rounded-full bg-gain animate-pulse" />
           <span className="text-gain text-[9px] font-semibold tracking-widest">LIVE</span>
         </div>
         <span className="text-muted text-[9px]">NYSE OPEN · {time}</span>
       </div>
+
+      <AlertsPanel
+        open={alertsOpen}
+        onClose={() => setAlertsOpen(false)}
+        onRead={() => fetchUnreadCount().then(setUnread).catch(() => {})}
+      />
     </header>
   )
 }

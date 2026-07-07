@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
-from deps import get_current_user
+from deps import get_current_user, require_paid_user
 from limiter import limiter
 from models import LinkedBroker, Position, User
 from services.plaid import (
@@ -41,7 +41,7 @@ class BrokerOut(BaseModel):
 @limiter.limit("10/minute")
 async def get_link_token(
     request: Request,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_paid_user),
 ):
     """Create a Plaid Link token so the frontend can open the Plaid widget."""
     try:
@@ -57,7 +57,7 @@ async def exchange_token(
     request: Request,
     body: ExchangeRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_paid_user),
 ):
     """
     After user completes Plaid Link, exchange the public_token for a
@@ -104,7 +104,7 @@ async def sync_broker(
     request: Request,
     broker_id: int,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_paid_user),
 ):
     """Manually re-sync holdings for a specific linked broker."""
     result = await db.execute(
@@ -174,14 +174,18 @@ async def _sync_holdings(broker: LinkedBroker, db: AsyncSession):
         )
         pos = existing.scalar_one_or_none()
         if pos:
-            pos.shares = int(h["shares"])
+            pos.shares = h["shares"]
             pos.company = h["company"]
+            pos.value_usd = h.get("value_usd")
+            pos.avg_cost = h.get("avg_cost")
         else:
             db.add(Position(
                 user_id=broker.user_id,
                 ticker=h["ticker"],
                 company=h["company"],
-                shares=int(h["shares"]),
+                shares=h["shares"],
+                value_usd=h.get("value_usd"),
+                avg_cost=h.get("avg_cost"),
             ))
 
     broker.last_synced_at = datetime.now(timezone.utc)

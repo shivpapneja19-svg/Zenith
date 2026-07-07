@@ -1,113 +1,195 @@
 # backend/routers/alerts.py
-import json
-from datetime import datetime, timezone, timedelta
-from fastapi import APIRouter, Depends
-from sqlalchemy import select, desc
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy import select, desc, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
-from models import NewsItem, Position
-from schemas.alerts import AlertOut, AlertCount
+from deps import get_current_user
+from limiter import limiter
+from models import AlertRule, TriggeredAlert, User
 
-router = APIRouter(tags=["alerts"])
-
-AFFECTED_MAP = {
-    "hawkish":  ["AAPL", "AMZN", "GOOGL", "META"],
-    "dovish":   ["NVDA", "MSFT", "TSLA"],
-    "risk-on":  ["NVDA", "MSFT", "AMZN"],
-    "risk-off": ["TSLA", "META"],
-    "neutral":  [],
-}
+router = APIRouter(prefix="/alerts", tags=["alerts"])
 
 
-def _ago(dt: datetime) -> str:
-    diff = datetime.now(timezone.utc) - (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc))
-    minutes = int(diff.total_seconds() / 60)
-    if minutes < 60:
-        return f"{minutes} min ago"
-    hours = minutes // 60
-    return f"{hours} hr ago"
+# ─── Schemas ──────────────────────────────────────────────────────────────────
+
+class RuleCreate(BaseModel):
+    ticker: str
+    rule_type: str      # price_above | price_below | signal_change | high_news
+    threshold: Optional[float] = None
 
 
-def _parse_affected_tickers(item: NewsItem) -> list[str]:
-    raw = getattr(item, "affected_tickers", "") or ""
-    if not raw:
-        return AFFECTED_MAP.get(item.macro_vector, [])
-    try:
-        parsed = json.loads(raw)
-        if isinstance(parsed, list):
-            return [str(t).strip() for t in parsed if t]
-    except (json.JSONDecodeError, ValueError):
-        pass
-    return [t.strip() for t in raw.split(",") if t.strip()]
+class RuleOut(BaseModel):
+    id: int
+    ticker: str
+    rule_type: str
+    threshold: Optional[float]
+    active: bool
+    created_at: datetime
+    model_config = {"from_attributes": True}
 
 
-@router.get("/alerts", response_model=list[AlertOut])
-async def get_alerts(db: AsyncSession = Depends(get_db)):
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=48)
+class TriggeredAlertOut(BaseModel):
+    id: int
+    ticker: str
+    title: str
+    message: str
+    severity: str
+    read: bool
+    triggered_at: datetime
+    model_config = {"from_attributes": True}
 
-    # Fetch recent news
-    news_result = await db.execute(
-        select(NewsItem)
-        .where(NewsItem.fetched_at >= cutoff)
-        .order_by(desc(NewsItem.fetched_at))
+
+class UnreadCount(BaseModel):
+    count: int
+
+
+# ─── Rules CRUD ───────────────────────────────────────────────────────────────
+
+@router.get("/rules", response_model=list[RuleOut])
+async def list_rules(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    result = await db.execute(
+        select(AlertRule).where(AlertRule.user_id == current_user.id)
+        .order_by(desc(AlertRule.created_at))
     )
-    all_news = news_result.scalars().all()
-
-    # Fetch held tickers
-    pos_result = await db.execute(select(Position))
-    held_tickers = {p.ticker for p in pos_result.scalars().all()}
-
-    # Filter: high impact OR ticker matches a held position
-    filtered = [
-        item for item in all_news
-        if item.impact == "high" or item.ticker in held_tickers
-    ]
-
-    # Sort: high impact first, then by recency
-    filtered.sort(key=lambda x: (0 if x.impact == "high" else 1, -(x.fetched_at.timestamp() if x.fetched_at.tzinfo else x.fetched_at.replace(tzinfo=timezone.utc).timestamp())))
-
-    # Deduplicate by headline
-    seen_headlines: set[str] = set()
-    deduped = []
-    for item in filtered:
-        if item.headline not in seen_headlines:
-            seen_headlines.add(item.headline)
-            deduped.append(item)
-
-    # Limit to 15
-    deduped = deduped[:15]
-
-    alerts = []
-    for item in deduped:
-        alerts.append(AlertOut(
-            id=item.id,
-            ticker=item.ticker,
-            headline=item.headline,
-            source=item.source,
-            url=item.url or "",
-            impact=item.impact,
-            macro_vector=item.macro_vector,
-            ago=_ago(item.fetched_at),
-            is_holding=item.ticker in held_tickers,
-            affected_tickers=_parse_affected_tickers(item),
-        ))
-
-    return alerts
+    return result.scalars().all()
 
 
-@router.get("/alerts/count", response_model=AlertCount)
-async def get_alerts_count(db: AsyncSession = Depends(get_db)):
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+_FREE_RULE_LIMIT = 3
 
-    news_result = await db.execute(
-        select(NewsItem)
-        .where(NewsItem.fetched_at >= cutoff, NewsItem.impact == "high")
+
+@router.post("/rules", response_model=RuleOut, status_code=201)
+async def create_rule(
+    payload: RuleCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if payload.rule_type not in ("price_above", "price_below", "signal_change", "high_news"):
+        raise HTTPException(status_code=400, detail="Invalid rule_type")
+
+    # Free tier: up to 3 rules; Operator/Quant unlimited
+    if current_user.subscription_tier not in ("operator", "quant"):
+        count_result = await db.execute(
+            select(AlertRule).where(AlertRule.user_id == current_user.id)
+        )
+        if len(count_result.scalars().all()) >= _FREE_RULE_LIMIT:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Free plan includes {_FREE_RULE_LIMIT} alert rules. Upgrade to Operator for unlimited alerts.",
+            )
+    if payload.rule_type in ("price_above", "price_below") and payload.threshold is None:
+        raise HTTPException(status_code=400, detail="threshold required for price rules")
+
+    rule = AlertRule(
+        user_id=current_user.id,
+        ticker=payload.ticker.upper(),
+        rule_type=payload.rule_type,
+        threshold=payload.threshold,
     )
-    all_high = news_result.scalars().all()
+    db.add(rule)
+    await db.commit()
+    await db.refresh(rule)
+    return rule
 
-    pos_result = await db.execute(select(Position))
-    held_tickers = {p.ticker for p in pos_result.scalars().all()}
 
-    count = sum(1 for item in all_high if item.ticker in held_tickers)
-    return AlertCount(count=count)
+@router.delete("/rules/{rule_id}", status_code=204)
+async def delete_rule(
+    rule_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    result = await db.execute(
+        select(AlertRule).where(AlertRule.id == rule_id, AlertRule.user_id == current_user.id)
+    )
+    rule = result.scalar_one_or_none()
+    if not rule:
+        raise HTTPException(status_code=404, detail="Rule not found")
+    await db.delete(rule)
+    await db.commit()
+
+
+@router.patch("/rules/{rule_id}/toggle", response_model=RuleOut)
+async def toggle_rule(
+    rule_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    result = await db.execute(
+        select(AlertRule).where(AlertRule.id == rule_id, AlertRule.user_id == current_user.id)
+    )
+    rule = result.scalar_one_or_none()
+    if not rule:
+        raise HTTPException(status_code=404, detail="Rule not found")
+    rule.active = not rule.active
+    await db.commit()
+    await db.refresh(rule)
+    return rule
+
+
+# ─── Feed ─────────────────────────────────────────────────────────────────────
+
+@router.get("/feed", response_model=list[TriggeredAlertOut])
+async def get_feed(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    limit: int = 30,
+):
+    result = await db.execute(
+        select(TriggeredAlert).where(TriggeredAlert.user_id == current_user.id)
+        .order_by(desc(TriggeredAlert.triggered_at)).limit(limit)
+    )
+    return result.scalars().all()
+
+
+@router.get("/unread", response_model=UnreadCount)
+async def unread_count(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    result = await db.execute(
+        select(TriggeredAlert).where(
+            TriggeredAlert.user_id == current_user.id,
+            TriggeredAlert.read == False,
+        )
+    )
+    return UnreadCount(count=len(result.scalars().all()))
+
+
+@router.post("/read-all", status_code=204)
+async def mark_all_read(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    await db.execute(
+        update(TriggeredAlert)
+        .where(TriggeredAlert.user_id == current_user.id, TriggeredAlert.read == False)
+        .values(read=True)
+    )
+    await db.commit()
+
+
+@router.post("/read/{alert_id}", status_code=204)
+async def mark_read(
+    alert_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    result = await db.execute(
+        select(TriggeredAlert).where(
+            TriggeredAlert.id == alert_id, TriggeredAlert.user_id == current_user.id
+        )
+    )
+    alert = result.scalar_one_or_none()
+    if not alert:
+        raise HTTPException(status_code=404, detail="Alert not found")
+    alert.read = True
+    await db.commit()

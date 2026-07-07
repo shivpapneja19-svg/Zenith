@@ -37,7 +37,7 @@ def _make_insert_stmt(article: dict):
 
 
 async def refresh_news():
-    """Fetch news for all tracked tickers. Skips duplicates via unique constraint."""
+    """Fetch news, then evaluate alert rules and seed organic news alerts."""
     async with AsyncSessionLocal() as db:
         result = await db.execute(select(Position))
         tickers = [p.ticker for p in result.scalars().all()]
@@ -48,6 +48,12 @@ async def refresh_news():
                 stmt = _make_insert_stmt(article)
                 await db.execute(stmt)
         await db.commit()
+
+    # Evaluate user-defined rules and fire organic news alerts
+    from services.alerts import evaluate_rules, seed_news_alerts
+    async with AsyncSessionLocal() as db:
+        await evaluate_rules(db)
+        await seed_news_alerts(db)
 
 
 def start_scheduler():

@@ -32,3 +32,16 @@ async def get_current_user(
     if not user or not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
     return user
+
+
+PAID_TIERS = ("operator", "quant")
+
+
+async def require_paid_user(current_user: User = Depends(get_current_user)) -> User:
+    """Gate for Operator/Quant features: broker linking, AI analyst, unlimited alerts."""
+    if current_user.subscription_tier not in PAID_TIERS:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This feature requires an Operator plan. Upgrade to link brokers and unlock the AI analyst.",
+        )
+    return current_user

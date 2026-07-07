@@ -26,6 +26,7 @@ class UserOut(BaseModel):
     id: int
     email: str
     full_name: str
+    subscription_tier: str = "free"
     is_active: bool
 
     model_config = {"from_attributes": True}

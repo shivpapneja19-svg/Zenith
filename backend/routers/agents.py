@@ -6,7 +6,7 @@ from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
-from deps import get_current_user
+from deps import get_current_user, require_paid_user
 from limiter import limiter
 from models import Position, NewsItem, User
 from services.alpha_vantage import get_batch_quotes
@@ -39,7 +39,7 @@ async def chat(
     request: Request,
     req: ChatRequest,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_paid_user),
 ):
     portfolio_context = await _build_portfolio_context(current_user.id, db)
     messages = [{"role": m.role, "content": m.content} for m in req.messages]
@@ -56,7 +56,7 @@ async def chat(
 async def morning_briefing(
     request: Request,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_paid_user),
 ):
     """
     Stream a proactive morning briefing: portfolio performance + top news impact + one action item.

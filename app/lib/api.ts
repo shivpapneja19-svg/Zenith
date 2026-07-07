@@ -120,3 +120,35 @@ export async function* streamBriefing(): AsyncGenerator<string> {
     yield decoder.decode(value)
   }
 }
+
+// ─── Watchlist (free tier) ────────────────────────────────────────────────────
+
+export type WatchlistQuote = {
+  ticker: string
+  price: number | null
+  day_change_pct: number | null
+  added_at: string | null
+}
+
+export async function fetchWatchlist(): Promise<WatchlistQuote[]> {
+  const res = await authFetch(`${BASE}/watchlist`, { cache: 'no-store' })
+  if (!res.ok) return []
+  return res.json()
+}
+
+export async function addToWatchlist(ticker: string): Promise<WatchlistQuote> {
+  const res = await authFetch(`${BASE}/watchlist`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ticker }),
+  })
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    throw new Error(data.detail ?? 'Could not add ticker')
+  }
+  return res.json()
+}
+
+export async function removeFromWatchlist(ticker: string): Promise<void> {
+  await authFetch(`${BASE}/watchlist/${encodeURIComponent(ticker)}`, { method: 'DELETE' })
+}
