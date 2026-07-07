@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { fetchBrokers } from '@/app/lib/api'
 import ConnectBrokerButton from './ConnectBrokerButton'
+import BrokerLogo from './BrokerLogo'
 
 type Broker = {
   name: string
@@ -24,9 +25,12 @@ export default function BrokersStrip() {
           key={broker.name}
           className="flex-1 bg-card border border-border-base rounded-xl px-3.5 py-2.5 flex items-center gap-2.5"
         >
-          <span className="w-2 h-2 rounded-full bg-gain flex-shrink-0" />
+          <BrokerLogo name={broker.name} size={24} />
           <div>
-            <div className="text-label text-[10px] font-semibold">{broker.name}</div>
+            <div className="text-label text-[10px] font-semibold flex items-center gap-1.5">
+              {broker.name}
+              <span className="w-1.5 h-1.5 rounded-full bg-gain" />
+            </div>
             <div className="text-subtle text-[8px]">{broker.accounts_label}</div>
           </div>
           <div className="ml-auto text-bright text-[11px] font-bold">{broker.value}</div>

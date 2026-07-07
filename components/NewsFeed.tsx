@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { fetchNews } from '@/app/lib/api'
 import type { NewsItem } from '@/components/NewsPanel'
+import StockLogo from '@/components/StockLogo'
 
 const IMPACT_STYLES = {
   high:   { label: '⚡ High Impact', color: 'text-amber-400'   },
@@ -62,6 +63,7 @@ export default function NewsFeed({ onSelect }: Props) {
                   {vector?.label}
                 </span>
                 <span className="text-border-base text-[8px]">·</span>
+                <StockLogo ticker={item.ticker} size={12} />
                 <span className="text-subtle text-[8px]">{item.ticker}</span>
                 <span className="ml-auto text-subtle text-[7px] opacity-0 group-hover:opacity-100 transition-opacity">
                   analysis →

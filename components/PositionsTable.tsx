@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import type { Position } from '@/data/mock'
 import { fetchPositions } from '@/app/lib/api'
+import StockLogo from '@/components/StockLogo'
 
 const SIGNAL_STYLES: Record<string, { label: string; bg: string; border: string; text: string }> = {
   'strong-buy': { label: 'STR BUY', bg: 'bg-gain/20',      border: 'border-gain/50',        text: 'text-gain'       },
@@ -88,6 +89,7 @@ function PositionRow({ pos }: { pos: Position }) {
       >
         {/* Symbol */}
         <div className="flex items-center gap-2">
+          <StockLogo ticker={pos.ticker} size={22} />
           <span className={`text-[7px] font-bold uppercase tracking-wide border rounded px-1 py-0.5 ${signal.bg} ${signal.border} ${signal.text}`}>
             {signal.label}
           </span>

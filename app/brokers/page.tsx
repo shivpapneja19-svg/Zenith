@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { fetchBrokers } from '@/app/lib/api'
+import BrokerLogo from '@/components/BrokerLogo'
 
 type Broker = {
   name: string
@@ -100,10 +101,10 @@ export default function BrokersPage() {
                 <div key={broker.name}
                   className="px-5 py-4 border-b border-hover last:border-0 hover:bg-hover transition-colors">
                   <div className="flex items-center gap-4">
-                    {/* Icon */}
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0"
+                    {/* Institution logo */}
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
                       style={{ background: `${meta.color}18`, border: `1px solid ${meta.color}30` }}>
-                      {meta.icon}
+                      <BrokerLogo name={broker.name} size={26} />
                     </div>
 
                     {/* Info */}
