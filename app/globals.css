@@ -27,9 +27,11 @@
   --color-body:         #d1d5db;
   --color-bright:       #f9fafb;
 
-  /* Fonts */
-  --font-family-mono: "Fira Code", "SF Mono", monospace;
-  --font-family-sans: -apple-system, BlinkMacSystemFont, sans-serif;
+  /* Fonts: Inter for text (smooth, humanist), JetBrains Mono for data */
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-jetbrains), "SF Mono", monospace;
+  --font-family-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-family-mono: var(--font-jetbrains), "SF Mono", monospace;
 
   /* Easing */
   --ease-slide: cubic-bezier(0.16, 1, 0.3, 1);

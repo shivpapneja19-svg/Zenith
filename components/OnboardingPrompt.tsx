@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react'
 import ConnectBrokerButton from './ConnectBrokerButton'
 import ZenithLogo from './ZenithLogo'
 import StockLogo from './StockLogo'
+import TickerSearch from './TickerSearch'
+import { useAuth, isPaid } from '@/app/lib/AuthContext'
+import { LANDING_URL } from '@/app/lib/config'
 import {
   fetchWatchlist, addToWatchlist, removeFromWatchlist, type WatchlistQuote,
 } from '@/app/lib/api'
@@ -17,9 +20,7 @@ const FEATURES = [
 
 function WatchlistPanel() {
   const [items, setItems] = useState<WatchlistQuote[]>([])
-  const [ticker, setTicker] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
 
   useEffect(() => {
     fetchWatchlist().then(setItems).catch(() => {})
@@ -27,19 +28,13 @@ function WatchlistPanel() {
     return () => clearInterval(t)
   }, [])
 
-  const add = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!ticker.trim()) return
+  const add = async (symbol: string) => {
     setError(null)
-    setAdding(true)
     try {
-      const q = await addToWatchlist(ticker)
+      const q = await addToWatchlist(symbol)
       setItems(prev => [...prev, q])
-      setTicker('')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not add ticker')
-    } finally {
-      setAdding(false)
     }
   }
 
@@ -49,27 +44,15 @@ function WatchlistPanel() {
   }
 
   return (
-    <div className="w-full max-w-md bg-card border border-border-base rounded-2xl overflow-hidden">
+    <div className="w-full max-w-md bg-card border border-border-base rounded-2xl overflow-visible">
       <div className="px-4 py-3 border-b border-border-base flex items-center justify-between">
         <span className="text-bright text-[11px] font-bold tracking-[0.5px]">WATCHLIST</span>
         <span className="text-subtle text-[9px]">{items.length}/20 · refreshes every minute</span>
       </div>
 
-      <form onSubmit={add} className="px-4 py-2.5 border-b border-hover flex gap-2">
-        <input
-          value={ticker}
-          onChange={e => setTicker(e.target.value)}
-          placeholder="Add ticker (e.g. NVDA)"
-          className="flex-1 bg-panel border border-border-base rounded-lg px-2.5 py-1.5 text-body text-[11px] placeholder:text-subtle focus:outline-none focus:border-accent-blue"
-        />
-        <button
-          type="submit"
-          disabled={adding}
-          className="bg-accent-blue hover:bg-accent-blue/90 text-white text-[10px] font-semibold px-3.5 rounded-lg transition-colors disabled:opacity-50"
-        >
-          {adding ? '…' : 'Add'}
-        </button>
-      </form>
+      <div className="px-4 py-2.5 border-b border-hover">
+        <TickerSearch onSelect={add} />
+      </div>
       {error && <p className="px-4 py-1.5 text-loss text-[9px]">{error}</p>}
 
       {items.length === 0 ? (
@@ -108,6 +91,8 @@ function WatchlistPanel() {
 }
 
 export default function OnboardingPrompt({ onLinked }: { onLinked: () => void }) {
+  const { user } = useAuth()
+  const paid = isPaid(user)
   return (
     <div className="flex flex-col items-center justify-start h-full p-8 gap-6 overflow-y-auto">
       {/* Header */}
@@ -135,10 +120,28 @@ export default function OnboardingPrompt({ onLinked }: { onLinked: () => void })
           authentication happens through Plaid's secure widget.
         </p>
         <div className="flex flex-col items-center gap-2">
-          <ConnectBrokerButton onSuccess={onLinked} />
-          <p className="text-subtle text-[8px]">
-            Supports Fidelity, Schwab, Robinhood, and 12,000+ institutions · Operator plan
-          </p>
+          {paid ? (
+            <>
+              <ConnectBrokerButton onSuccess={onLinked} />
+              <p className="text-subtle text-[8px]">
+                Supports Fidelity, Schwab, Robinhood, and 12,000+ institutions
+              </p>
+            </>
+          ) : (
+            <>
+              <a
+                href={`${LANDING_URL}/pricing`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="bg-accent-teal text-page text-[11px] font-bold px-6 py-2.5 rounded-xl hover:opacity-90 transition-opacity"
+              >
+                Upgrade to Operator
+              </a>
+              <p className="text-subtle text-[8px]">
+                7-day free trial · Fidelity, Schwab, Robinhood, and 12,000+ institutions
+              </p>
+            </>
+          )}
         </div>
       </div>
 

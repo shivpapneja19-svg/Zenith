@@ -152,3 +152,17 @@ export async function addToWatchlist(ticker: string): Promise<WatchlistQuote> {
 export async function removeFromWatchlist(ticker: string): Promise<void> {
   await authFetch(`${BASE}/watchlist/${encodeURIComponent(ticker)}`, { method: 'DELETE' })
 }
+
+export type SymbolResult = {
+  symbol: string
+  name: string
+  exchange: string
+  type: string
+}
+
+export async function searchSymbols(q: string): Promise<SymbolResult[]> {
+  if (!q.trim()) return []
+  const res = await fetch(`${BASE}/market/search?q=${encodeURIComponent(q)}`)
+  if (!res.ok) return []
+  return res.json()
+}

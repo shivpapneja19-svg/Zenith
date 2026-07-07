@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { fetchBrokers } from '@/app/lib/api'
 import ConnectBrokerButton from './ConnectBrokerButton'
 import BrokerLogo from './BrokerLogo'
+import { useAuth, isPaid } from '@/app/lib/AuthContext'
 
 type Broker = {
   name: string
@@ -13,6 +14,7 @@ type Broker = {
 
 export default function BrokersStrip() {
   const [brokers, setBrokers] = useState<Broker[]>([])
+  const { user } = useAuth()
 
   useEffect(() => {
     fetchBrokers().then(setBrokers).catch(console.error)
@@ -37,7 +39,9 @@ export default function BrokersStrip() {
         </div>
       ))}
 
-      <ConnectBrokerButton onSuccess={() => fetchBrokers().then(setBrokers).catch(console.error)} />
+      {isPaid(user) && (
+        <ConnectBrokerButton onSuccess={() => fetchBrokers().then(setBrokers).catch(console.error)} />
+      )}
     </div>
   )
 }

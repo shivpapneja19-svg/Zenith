@@ -385,3 +385,47 @@ async def get_chart(ticker: str, period: str = "1mo"):
     points = await loop.run_in_executor(None, _fetch_chart_sync, ticker, yf_period, yf_interval)
     label = ASSET_LABELS.get(ticker, ticker)
     return ChartOut(ticker=ticker, label=label, period=safe_period, points=points)
+
+# ─── Symbol search (Yahoo autocomplete, keyless) ─────────────────────────────
+
+import httpx as _httpx
+from pydantic import BaseModel as _BaseModel
+
+
+class SymbolResult(_BaseModel):
+    symbol: str
+    name: str
+    exchange: str = ""
+    type: str = ""
+
+
+@router.get("/market/search", response_model=list[SymbolResult])
+async def search_symbols(q: str):
+    """Search stocks/ETFs by ticker or company name."""
+    q = q.strip()
+    if len(q) < 1:
+        return []
+    try:
+        async with _httpx.AsyncClient(timeout=6.0) as client:
+            resp = await client.get(
+                "https://query2.finance.yahoo.com/v1/finance/search",
+                params={"q": q, "quotesCount": 12, "newsCount": 0},
+                headers={"User-Agent": "Mozilla/5.0"},
+            )
+        data = resp.json()
+    except Exception:
+        return []
+
+    out = []
+    for item in data.get("quotes", []):
+        if item.get("quoteType") not in ("EQUITY", "ETF"):
+            continue
+        out.append(SymbolResult(
+            symbol=item.get("symbol", ""),
+            name=item.get("shortname") or item.get("longname") or "",
+            exchange=item.get("exchDisp", ""),
+            type=item.get("quoteType", ""),
+        ))
+        if len(out) >= 8:
+            break
+    return out

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { fetchCrossAssets, fetchSectorMomentum, fetchRegime, fetchExecutionWindow } from '@/app/lib/api'
 import ChartPanel, { type AssetInfo } from '@/components/ChartPanel'
+import WatchlistCard from '@/components/WatchlistCard'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -156,6 +157,9 @@ export default function MarketsPage() {
           </div>
         </div>
       </div>
+
+      {/* ── Your Stocks (watchlist) ── */}
+      <WatchlistCard />
 
       {/* ── Cross-Asset Flow Grid ── */}
       <div>

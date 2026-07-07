@@ -1,6 +1,71 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useAuth, isPaid } from '@/app/lib/AuthContext'
+import { LANDING_URL } from '@/app/lib/config'
+
+const TIER_META: Record<string, { label: string; badge: string; blurb: string }> = {
+  free:     { label: 'Explorer',  badge: 'bg-subtle/10 border-border-base text-label',              blurb: 'Market intelligence and watchlists' },
+  operator: { label: 'Operator',  badge: 'bg-accent-teal/10 border-accent-teal/30 text-accent-teal', blurb: 'Full portfolio + AI analyst' },
+  quant:    { label: 'Quant',     badge: 'bg-accent-blue/10 border-accent-blue/30 text-accent-blue', blurb: 'Maximum intelligence' },
+}
+
+function AccountCard() {
+  const { user, logout } = useAuth()
+  const router = useRouter()
+  if (!user) return null
+  const tier = TIER_META[user.subscription_tier ?? 'free'] ?? TIER_META.free
+
+  return (
+    <div className="bg-card border border-border-base rounded-xl overflow-hidden">
+      <div className="px-4 py-2.5 border-b border-border-base">
+        <span className="text-label text-[9px] font-semibold uppercase tracking-[1.5px]">Account</span>
+      </div>
+      <div className="px-4 py-4 flex items-center gap-4 flex-wrap">
+        <span className="w-10 h-10 rounded-full bg-accent-teal/15 border border-accent-teal/40 flex items-center justify-center text-accent-teal text-[14px] font-bold flex-shrink-0">
+          {(user.full_name || user.email)[0]?.toUpperCase()}
+        </span>
+        <div className="flex-1 min-w-[160px]">
+          <div className="text-bright text-[12px] font-bold">{user.full_name || 'Zenith user'}</div>
+          <div className="text-muted text-[10px] font-sans">{user.email}</div>
+        </div>
+        <span className={`text-[9px] font-bold px-2.5 py-1 rounded-md border ${tier.badge}`}>
+          {tier.label.toUpperCase()}
+        </span>
+      </div>
+      <div className="px-4 pb-4 flex items-center gap-2.5 flex-wrap">
+        <span className="text-subtle text-[9px] font-sans flex-1 min-w-[140px]">{tier.blurb}</span>
+        {!isPaid(user) && (
+          <a
+            href={`${LANDING_URL}/pricing`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="bg-accent-teal text-page text-[10px] font-bold px-4 py-2 rounded-lg hover:opacity-90 transition-opacity"
+          >
+            Upgrade plan
+          </a>
+        )}
+        {isPaid(user) && (
+          <a
+            href={`${LANDING_URL}/pricing`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="border border-border-base text-label text-[10px] font-semibold px-4 py-2 rounded-lg hover:bg-hover transition-colors"
+          >
+            Manage plan
+          </a>
+        )}
+        <button
+          onClick={async () => { await logout(); router.push('/login') }}
+          className="border border-loss/30 text-loss text-[10px] font-semibold px-4 py-2 rounded-lg hover:bg-loss/10 transition-colors"
+        >
+          Sign out
+        </button>
+      </div>
+    </div>
+  )
+}
 
 type ServiceStatus = {
   name: string
@@ -77,6 +142,9 @@ export default function SettingsPage() {
           </div>
         )}
       </div>
+
+      {/* Account */}
+      <AccountCard />
 
       {/* Service Health */}
       <div className="bg-card border border-border-base rounded-xl overflow-hidden">

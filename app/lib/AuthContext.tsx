@@ -4,7 +4,17 @@ import { createContext, useContext, useEffect, useState, ReactNode } from 'react
 import { getMe, login as authLogin, register as authRegister, logout as authLogout, setAccessToken } from './auth'
 import { API_BASE } from './config'
 
-type User = { id: number; email: string; full_name: string; is_active: boolean }
+type User = {
+  id: number
+  email: string
+  full_name: string
+  subscription_tier?: 'free' | 'operator' | 'quant'
+  is_active: boolean
+}
+
+export function isPaid(user: User | null): boolean {
+  return user?.subscription_tier === 'operator' || user?.subscription_tier === 'quant'
+}
 
 type AuthCtx = {
   user: User | null
