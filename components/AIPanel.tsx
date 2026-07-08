@@ -275,7 +275,7 @@ export default function AIPanel({ open, onClose }: Props) {
           {messages.map((msg, i) =>
             msg.role === 'user' ? (
               <div key={i} className="flex justify-end">
-                <div className="bg-[#172033] border border-[#1e3a5f] rounded-[10px_10px_3px_10px] px-3 py-2 max-w-[82%] text-body text-[11px] leading-[1.6] font-sans">
+                <div className="bg-hover border border-border-base rounded-[10px_10px_3px_10px] px-3 py-2 max-w-[82%] text-body text-[11px] leading-[1.6] font-sans">
                   {msg.content}
                 </div>
               </div>

@@ -27,10 +27,17 @@ export default function StockLogo({ ticker, size = 22, className = '' }: Props) 
   // Indices / FX / futures aren't companies — no logo exists anywhere
   const symbolic = ticker.startsWith('^') || ticker.includes('=') || ticker.includes('-Y.')
 
-  const sources = [
-    `https://assets.parqet.com/logos/symbol/${encodeURIComponent(ticker)}?format=png&size=${size * 2}`,
-    `https://financialmodelingprep.com/image-stock/${encodeURIComponent(ticker)}.png`,
-  ]
+  // Crypto pairs (BTC-USD) resolve through the crypto logo path
+  const cryptoMatch = ticker.match(/^([A-Z]+)-USD$/)
+  const sources = cryptoMatch
+    ? [
+        `https://assets.parqet.com/logos/crypto/${cryptoMatch[1]}?format=png&size=${size * 2}`,
+        `https://financialmodelingprep.com/image-stock/${encodeURIComponent(ticker)}.png`,
+      ]
+    : [
+        `https://assets.parqet.com/logos/symbol/${encodeURIComponent(ticker)}?format=png&size=${size * 2}`,
+        `https://financialmodelingprep.com/image-stock/${encodeURIComponent(ticker)}.png`,
+      ]
   const [srcIdx, setSrcIdx] = useState(0)
 
   if (symbolic || srcIdx >= sources.length) {

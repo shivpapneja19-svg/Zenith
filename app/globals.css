@@ -1,31 +1,32 @@
 @import "tailwindcss";
 
 @theme {
-  /* Background layers */
-  --color-page:         #060a14;
-  --color-panel:        #0a0e1a;
-  --color-card:         #0d1220;
-  --color-hover:        #111827;
+  /* Background layers — true-black canvas, near-black surfaces.
+     Neutral grays (no blue cast): calm, premium, Monarch/Origin-class. */
+  --color-page:         #000000;
+  --color-panel:        #0a0a0b;
+  --color-card:         #101012;
+  --color-hover:        #17171a;
 
-  /* Borders */
-  --color-border-base:  #1f2937;
-  --color-border-hover: #374151;
+  /* Borders — neutral, barely-there */
+  --color-border-base:  #222226;
+  --color-border-hover: #333338;
 
-  /* Data colors */
-  --color-gain:         #10b981;
-  --color-loss:         #ef4444;
+  /* Data colors — slightly softened for black backgrounds */
+  --color-gain:         #34d399;
+  --color-loss:         #f87171;
 
   /* Brand accents */
-  --color-accent-blue:  #4a9eff;
-  --color-accent-teal:  #00d4aa;
+  --color-accent-blue:  #5ba7ff;
+  --color-accent-teal:  #2dd4bf;
 
-  /* Text scale */
-  --color-muted:        #4b5563;
-  --color-subtle:       #374151;
-  --color-dim:          #6b7280;
-  --color-label:        #9ca3af;
-  --color-body:         #d1d5db;
-  --color-bright:       #f9fafb;
+  /* Text scale — lifted for contrast on pure black */
+  --color-muted:        #62626b;
+  --color-subtle:       #4a4a52;
+  --color-dim:          #77777f;
+  --color-label:        #a6a6ae;
+  --color-body:         #d6d6db;
+  --color-bright:       #fafafa;
 
   /* Fonts: Inter for text (smooth, humanist), JetBrains Mono for data */
   --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
@@ -40,7 +41,7 @@
 /* Scrollbar */
 ::-webkit-scrollbar { width: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: #1f2937; border-radius: 2px; }
+::-webkit-scrollbar-thumb { background: #222226; border-radius: 2px; }
 
 /* Sidebar tooltip */
 [data-tooltip] { position: relative; }
@@ -50,14 +51,14 @@
   left: calc(100% + 10px);
   top: 50%;
   transform: translateY(-50%);
-  background: #1f2937;
+  background: #222226;
   color: #e5e7eb;
   font-size: 10px;
   font-family: -apple-system, sans-serif;
   white-space: nowrap;
   padding: 4px 9px;
   border-radius: 5px;
-  border: 1px solid #374151;
+  border: 1px solid #333338;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.15s;
@@ -71,7 +72,7 @@
   top: 50%;
   transform: translateY(-50%);
   border: 4px solid transparent;
-  border-right-color: #1f2937;
+  border-right-color: #222226;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.15s;
