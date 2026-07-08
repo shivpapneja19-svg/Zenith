@@ -6,6 +6,7 @@ import {
   ResponsiveContainer, CartesianGrid, ReferenceLine,
 } from 'recharts'
 import { fetchChart } from '@/app/lib/api'
+import StockLogo from './StockLogo'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -142,8 +143,8 @@ export default function ChartPanel({ asset, onClose }: Props) {
         {/* Header */}
         <div className="px-5 py-4 border-b border-border-base flex items-start justify-between flex-shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-card border border-border-base flex items-center justify-center text-xl flex-shrink-0">
-              {CAT_ICON[asset.category] ?? '📊'}
+            <div className="w-10 h-10 rounded-xl bg-card border border-border-base flex items-center justify-center flex-shrink-0">
+              <StockLogo ticker={asset.ticker} size={26} />
             </div>
             <div>
               <div className="flex items-center gap-2">

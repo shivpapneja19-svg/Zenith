@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { fetchCrossAssets, fetchSectorMomentum, fetchRegime, fetchExecutionWindow } from '@/app/lib/api'
 import ChartPanel, { type AssetInfo } from '@/components/ChartPanel'
 import WatchlistCard from '@/components/WatchlistCard'
+import StockLogo from '@/components/StockLogo'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -159,7 +160,19 @@ export default function MarketsPage() {
       </div>
 
       {/* ── Your Stocks (watchlist) ── */}
-      <WatchlistCard />
+      <WatchlistCard
+        onSelect={(q) =>
+          setSelected({
+            ticker: q.ticker,
+            label: q.ticker,
+            category: 'equity',
+            price: q.price ?? 0,
+            day_change_pct: q.day_change_pct ?? 0,
+            week_change_pct: 0,
+            signal: (q.day_change_pct ?? 0) >= 0 ? 'risk-on' : 'risk-off',
+          })
+        }
+      />
 
       {/* ── Cross-Asset Flow Grid ── */}
       <div>
@@ -184,7 +197,7 @@ export default function MarketsPage() {
                     className="bg-card border border-border-base rounded-xl px-3.5 py-3 flex flex-col gap-1.5 hover:bg-hover hover:border-border-hover transition-colors cursor-pointer group">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-base leading-none">{CAT_ICON[asset.category]}</span>
+                        <StockLogo ticker={asset.ticker} size={18} />
                         <span className="text-muted text-[8px] font-mono">{asset.ticker === 'DX-Y.NYB' ? 'DXY' : asset.ticker}</span>
                       </div>
                       <div className="flex items-center gap-1.5">

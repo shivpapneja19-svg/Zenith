@@ -7,11 +7,15 @@ import {
   fetchWatchlist, addToWatchlist, removeFromWatchlist, type WatchlistQuote,
 } from '@/app/lib/api'
 
+type Props = {
+  onSelect?: (quote: WatchlistQuote) => void
+}
+
 /**
  * Your Stocks: the user's watchlist with live quotes and search-to-add.
- * This is the stock list on the Markets tab — only what you follow.
+ * Rows are clickable: same full chart view as the cross-asset tiles.
  */
-export default function WatchlistCard() {
+export default function WatchlistCard({ onSelect }: Props) {
   const [items, setItems] = useState<WatchlistQuote[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
@@ -63,10 +67,14 @@ export default function WatchlistCard() {
           {items.map(item => (
             <div
               key={item.ticker}
-              className="px-4 py-3 border-b border-r border-hover flex items-center gap-2.5 group hover:bg-hover transition-colors"
+              onClick={() => onSelect?.(item)}
+              className={`px-4 py-3 border-b border-r border-hover flex items-center gap-2.5 group hover:bg-hover transition-colors ${onSelect ? 'cursor-pointer' : ''}`}
             >
               <StockLogo ticker={item.ticker} size={22} />
               <span className="text-bright text-[11px] font-bold font-mono">{item.ticker}</span>
+              {onSelect && (
+                <span className="text-subtle text-[7px] opacity-0 group-hover:opacity-100 transition-opacity">chart →</span>
+              )}
               <div className="ml-auto text-right">
                 <div className="text-body text-[11px] font-mono tabular-nums">
                   {item.price != null
@@ -80,7 +88,7 @@ export default function WatchlistCard() {
                 )}
               </div>
               <button
-                onClick={() => remove(item.ticker)}
+                onClick={(e) => { e.stopPropagation(); remove(item.ticker) }}
                 aria-label={`Unfollow ${item.ticker}`}
                 className="text-subtle hover:text-loss text-[12px] opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
               >

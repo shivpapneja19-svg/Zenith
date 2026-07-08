@@ -5,6 +5,8 @@ import ZenithLogo from '@/components/ZenithLogo'
 import { fetchRegime } from '@/app/lib/api'
 import { fetchUnreadCount } from '@/app/lib/alerts-api'
 import AlertsPanel from '@/components/AlertsPanel'
+import Link from 'next/link'
+import { useAuth } from '@/app/lib/AuthContext'
 
 type MarketRegime = {
   trend: string
@@ -34,6 +36,7 @@ const SENTIMENT_COLOR: Record<string, string> = {
 }
 
 export default function TopBar() {
+  const { user } = useAuth()
   const [regime, setRegime] = useState<MarketRegime | null>(null)
   const [time, setTime] = useState('')
   const [unread, setUnread] = useState(0)
@@ -109,6 +112,22 @@ export default function TopBar() {
           <span className="text-gain text-[9px] font-semibold tracking-widest">LIVE</span>
         </div>
         <span className="text-muted text-[9px]">NYSE OPEN · {time}</span>
+
+        {/* Account: avatar + first name → Settings */}
+        {user && (
+          <Link
+            href="/settings"
+            title="Account & settings"
+            className="flex items-center gap-2 bg-card border border-border-base rounded-full pl-1 pr-3 py-1 hover:border-border-hover hover:bg-hover transition-colors"
+          >
+            <span className="w-5 h-5 rounded-full bg-accent-teal/15 border border-accent-teal/40 flex items-center justify-center text-accent-teal text-[9px] font-bold">
+              {(user.full_name || user.email)[0]?.toUpperCase()}
+            </span>
+            <span className="text-body text-[10px] font-medium">
+              {user.full_name?.split(' ')[0] || 'Account'}
+            </span>
+          </Link>
+        )}
       </div>
 
       <AlertsPanel
