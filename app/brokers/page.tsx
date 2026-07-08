@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react'
 import { fetchBrokers } from '@/app/lib/api'
 import BrokerLogo from '@/components/BrokerLogo'
+import { useAuth, isPaid } from '@/app/lib/AuthContext'
+import { LANDING_URL } from '@/app/lib/config'
 
 type Broker = {
   name: string
@@ -22,6 +24,8 @@ const BROKER_META: Record<string, { color: string; icon: string; description: st
 const FALLBACK_META = { color: '#94a3b8', icon: '🏛', description: 'Connected brokerage account' }
 
 export default function BrokersPage() {
+  const { user } = useAuth()
+
   const [brokers, setBrokers] = useState<Broker[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -31,6 +35,35 @@ export default function BrokersPage() {
       .catch(console.error)
       .finally(() => setLoading(false))
   }, [])
+
+  if (user && !isPaid(user)) {
+    return (
+      <div className="flex items-center justify-center h-full p-8">
+        <div className="max-w-md w-full bg-card border border-accent-teal/25 rounded-2xl p-8 text-center">
+          <div className="w-12 h-12 rounded-xl bg-accent-teal/10 border border-accent-teal/30 flex items-center justify-center mx-auto mb-4 text-xl">
+            🔗
+          </div>
+          <h1 className="text-bright text-[15px] font-bold mb-2">Unlock your portfolio dashboard</h1>
+          <p className="text-subtle text-[11px] leading-relaxed mb-6">
+            Link your real brokerage accounts to see live P&L, AI signals on every
+            position, morning briefings, and unlimited alerts. Zenith connects through
+            Plaid — read-only, encrypted, and it never sees your login.
+          </p>
+          <a
+            href={`${LANDING_URL}/pricing`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-block bg-accent-teal text-page text-[12px] font-bold px-8 py-3 rounded-xl hover:opacity-90 transition-opacity"
+          >
+            Upgrade to Operator · 7-day free trial
+          </a>
+          <p className="text-subtle text-[9px] mt-3">
+            Supports Fidelity, Schwab, Robinhood, and 12,000+ institutions
+          </p>
+        </div>
+      </div>
+    )
+  }
 
   const totalValue = brokers.reduce((acc, b) => {
     const numeric = parseFloat(b.value.replace(/[$,]/g, '')) || 0

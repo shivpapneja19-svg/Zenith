@@ -4,7 +4,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from config import settings
 from database import AsyncSessionLocal
-from models import NewsItem, Position
+from models import NewsItem, Position, WatchlistItem
 from services.finnhub import fetch_news
 
 scheduler = AsyncIOScheduler()
@@ -39,8 +39,9 @@ def _make_insert_stmt(article: dict):
 async def refresh_news():
     """Fetch news, then evaluate alert rules and seed organic news alerts."""
     async with AsyncSessionLocal() as db:
-        result = await db.execute(select(Position))
-        tickers = [p.ticker for p in result.scalars().all()]
+        pos = await db.execute(select(Position.ticker).distinct())
+        wl = await db.execute(select(WatchlistItem.ticker).distinct())
+        tickers = sorted({t for (t,) in pos.all()} | {t for (t,) in wl.all()})
 
         for ticker in tickers:
             articles = await fetch_news(ticker)

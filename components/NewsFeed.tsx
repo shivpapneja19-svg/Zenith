@@ -65,6 +65,11 @@ export default function NewsFeed({ onSelect }: Props) {
                 <span className="text-border-base text-[8px]">·</span>
                 <StockLogo ticker={item.ticker} size={12} />
                 <span className="text-subtle text-[8px]">{item.ticker}</span>
+                {item.relevant && (
+                  <span className="text-[6px] font-bold uppercase tracking-wide bg-accent-teal/10 border border-accent-teal/30 text-accent-teal rounded px-1 py-0.5">
+                    yours
+                  </span>
+                )}
                 <span className="ml-auto text-subtle text-[7px] opacity-0 group-hover:opacity-100 transition-opacity">
                   analysis →
                 </span>

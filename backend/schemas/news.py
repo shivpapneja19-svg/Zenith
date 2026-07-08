@@ -13,6 +13,7 @@ class NewsItemOut(BaseModel):
     macroVector: str = Field(validation_alias="macro_vector")
     ago: str
     affectedTickers: list[str] = Field(default=[], validation_alias="affected_tickers")
+    relevant: bool = False
 
     @field_validator("affectedTickers", mode="before")
     @classmethod

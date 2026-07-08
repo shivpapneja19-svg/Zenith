@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { AreaChart, Area, ResponsiveContainer, Tooltip } from 'recharts'
-import { streamNewsAnalysis, fetchChart, fetchPositions } from '@/app/lib/api'
+import { streamNewsAnalysis, fetchChart, fetchPositions, fetchWatchlist } from '@/app/lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -16,6 +16,7 @@ export type NewsItem = {
   macroVector: string
   ago: string
   affectedTickers: string[]
+  relevant?: boolean
 }
 
 type SparkData = {
@@ -222,9 +223,15 @@ export default function NewsPanel({ item, onClose }: Props) {
       runAnalysis(item.id)
       // Load portfolio positions then fetch sparklines for all of them
       setSparkPeriod('1d')
-      fetchPositions()
-        .then((positions: { ticker: string }[]) => {
-          const tickers = positions.map((p: { ticker: string }) => p.ticker)
+      Promise.allSettled([fetchPositions(), fetchWatchlist()])
+        .then(([posRes, wlRes]) => {
+          const pos = posRes.status === 'fulfilled' ? posRes.value.map((p: { ticker: string }) => p.ticker) : []
+          const wl = wlRes.status === 'fulfilled' ? wlRes.value.map((w: { ticker: string }) => w.ticker) : []
+          let tickers = [...new Set([...pos, ...wl])]
+          if (tickers.length === 0) {
+            // Nothing followed yet: chart the story's own tickers
+            tickers = [...new Set([item.ticker, ...(item.affectedTickers ?? [])])].filter(t => t && t !== 'SPACEX')
+          }
           setPortTickers(tickers)
           loadSparks(tickers, '1d')
         })

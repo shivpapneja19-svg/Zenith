@@ -1,4 +1,5 @@
 # backend/routers/news.py
+from __future__ import annotations
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
@@ -8,18 +9,18 @@ import anthropic
 
 from config import settings
 from database import get_db
-from models import NewsItem, Position
+from deps import get_current_user
+from models import NewsItem, Position, User, WatchlistItem
 from schemas.news import NewsItemOut
 
 router = APIRouter(tags=["news"])
 
-AFFECTED_MAP = {
-    "hawkish":  ["AAPL", "AMZN", "GOOGL", "META"],
-    "dovish":   ["NVDA", "MSFT", "TSLA"],
-    "risk-on":  ["NVDA", "MSFT", "AMZN"],
-    "risk-off": ["TSLA", "META"],
-    "neutral":  [],
-}
+
+async def _user_tickers(user_id: int, db: AsyncSession) -> set[str]:
+    """Everything this user cares about: holdings + watchlist."""
+    pos = await db.execute(select(Position.ticker).where(Position.user_id == user_id))
+    wl = await db.execute(select(WatchlistItem.ticker).where(WatchlistItem.user_id == user_id))
+    return {t for (t,) in pos.all()} | {t for (t,) in wl.all()}
 
 
 def _ago(dt: datetime) -> str:
@@ -31,26 +32,46 @@ def _ago(dt: datetime) -> str:
     return f"{hours} hr ago"
 
 
-def _build_item(item: NewsItem) -> NewsItemOut:
+def _build_item(item: NewsItem, user_tickers: set[str] | None = None) -> NewsItemOut:
+    # Real AI-classified affected tickers from ingestion (comma-separated)
+    affected = [t for t in (item.affected_tickers or "").split(",") if t]
+    tickers_here = {item.ticker, *affected}
+    relevant = bool(user_tickers and (tickers_here & user_tickers))
+
+    # High impact is a claim about YOUR portfolio: only keep it when the
+    # story touches a stock the user holds or watches.
+    impact = item.impact
+    if impact == "high" and not relevant:
+        impact = "medium"
+
     return NewsItemOut(
         id=item.id,
         ticker=item.ticker,
         headline=item.headline,
         source=item.source,
         url=item.url or "",
-        impact=item.impact,
+        impact=impact,
         macro_vector=item.macro_vector,
         ago=_ago(item.fetched_at),
-        affected_tickers=AFFECTED_MAP.get(item.macro_vector, []),
+        affected_tickers=affected,
+        relevant=relevant,
     )
 
 
 @router.get("/news", response_model=list[NewsItemOut])
-async def get_news(db: AsyncSession = Depends(get_db), limit: int = 20):
+async def get_news(
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    limit: int = 20,
+):
+    tickers = await _user_tickers(current_user.id, db)
     result = await db.execute(
-        select(NewsItem).order_by(desc(NewsItem.fetched_at)).limit(limit)
+        select(NewsItem).order_by(desc(NewsItem.fetched_at)).limit(limit * 3)
     )
-    return [_build_item(i) for i in result.scalars().all()]
+    items = [_build_item(i, tickers) for i in result.scalars().all()]
+    # Your stocks first, then the general tape; recency preserved within groups
+    items.sort(key=lambda x: (not x.relevant,))
+    return items[:limit]
 
 
 @router.get("/news/{item_id}", response_model=NewsItemOut)

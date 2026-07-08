@@ -69,7 +69,7 @@ export async function fetchChart(ticker: string, period: string) {
 // ─── News ─────────────────────────────────────────────────────────────────────
 
 export async function fetchNews() {
-  const res = await fetch(`${BASE}/news`, { cache: 'no-store' })
+  const res = await authFetch(`${BASE}/news`, { cache: 'no-store' })
   if (!res.ok) throw new Error("Failed to fetch news")
   return res.json()
 }
@@ -163,6 +163,20 @@ export type SymbolResult = {
 export async function searchSymbols(q: string): Promise<SymbolResult[]> {
   if (!q.trim()) return []
   const res = await fetch(`${BASE}/market/search?q=${encodeURIComponent(q)}`)
+  if (!res.ok) return []
+  return res.json()
+}
+
+export type Insight = {
+  kind: string
+  severity: 'info' | 'warning' | 'positive'
+  title: string
+  detail: string
+  ticker: string | null
+}
+
+export async function fetchInsights(): Promise<Insight[]> {
+  const res = await authFetch(`${BASE}/portfolio/insights`, { cache: 'no-store' })
   if (!res.ok) return []
   return res.json()
 }

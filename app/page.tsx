@@ -3,17 +3,25 @@
 import { useState, useEffect, useCallback } from 'react'
 import BrokersStrip from '@/components/BrokersStrip'
 import MetricsRow from '@/components/MetricsRow'
+import InsightsCard from '@/components/InsightsCard'
 import PositionsTable from '@/components/PositionsTable'
 import SectorDonut from '@/components/SectorDonut'
 import NewsFeed from '@/components/NewsFeed'
 import NewsPanel, { type NewsItem } from '@/components/NewsPanel'
 import OnboardingPrompt from '@/components/OnboardingPrompt'
 import { fetchPositions } from '@/app/lib/api'
-import { useAuth } from '@/app/lib/AuthContext'
+import { useAuth, isPaid } from '@/app/lib/AuthContext'
+import { useRouter } from 'next/navigation'
 
 export default function DashboardPage() {
-  const { user } = useAuth()
+  const { user, loading } = useAuth()
+  const router = useRouter()
   const [selectedNews, setSelectedNews] = useState<NewsItem | null>(null)
+
+  // Explorer plan has no portfolio dashboard: their home is Markets
+  useEffect(() => {
+    if (!loading && user && !isPaid(user)) router.replace('/markets')
+  }, [loading, user, router])
   const [hasPositions, setHasPositions] = useState<boolean | null>(null) // null = loading
 
   const checkPositions = useCallback(async () => {
@@ -58,6 +66,7 @@ export default function DashboardPage() {
         <BrokersStrip />
       </div>
       <MetricsRow />
+      <InsightsCard />
       <div className="flex gap-3 flex-1 min-h-0">
         <PositionsTable />
         <div className="flex flex-col gap-3 flex-1 min-h-0">

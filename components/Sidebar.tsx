@@ -2,24 +2,27 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { useAuth, isPaid } from '@/app/lib/AuthContext'
 
 type Props = {
   onAIOpen: () => void
 }
 
 const NAV_ITEMS = [
-  { icon: '⊞', tooltip: 'Dashboard',        href: '/'        },
-  { icon: '◈', tooltip: 'Markets',           href: '/markets' },
-  { icon: '◉', tooltip: 'News Feed',         href: '/news'    },
-  { icon: '⊡', tooltip: 'Connected Brokers', href: '/brokers' },
+  { icon: '⊞', tooltip: 'Dashboard',        href: '/',        paidOnly: true },
+  { icon: '◈', tooltip: 'Markets',           href: '/markets', paidOnly: false },
+  { icon: '◉', tooltip: 'News Feed',         href: '/news',    paidOnly: false },
+  { icon: '⊡', tooltip: 'Connected Brokers', href: '/brokers', paidOnly: false },
 ]
 
 export default function Sidebar({ onAIOpen }: Props) {
   const pathname = usePathname()
+  const { user } = useAuth()
+  const paid = isPaid(user)
 
   return (
     <nav className="w-[52px] bg-panel border-r border-border-base flex flex-col items-center py-3.5 gap-1 flex-shrink-0">
-      {NAV_ITEMS.map(({ icon, tooltip, href }) => {
+      {NAV_ITEMS.filter((i) => !i.paidOnly || paid).map(({ icon, tooltip, href }) => {
         const active = pathname === href
         return (
           <Link
