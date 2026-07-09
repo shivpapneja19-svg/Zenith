@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
 import { fetchChart } from '@/app/lib/api'
 import StockLogo from './StockLogo'
 
@@ -14,6 +15,7 @@ type Series = { ticker: string; pct: number[]; total: number }
  * hover shows a crosshair and each stock's return at that moment.
  */
 export default function CompareChart({ tickers, period = '1mo' }: { tickers: string[]; period?: string }) {
+  const reduced = useReducedMotion()
   const [series, setSeries] = useState<Series[]>([])
   const [loading, setLoading] = useState(false)
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
@@ -79,16 +81,30 @@ export default function CompareChart({ tickers, period = '1mo' }: { tickers: str
               onMouseMove={onMove}
               onMouseLeave={() => setHoverIdx(null)}
             >
+              <defs>
+                <clipPath id="cmp-reveal">
+                  <motion.rect
+                    key={series.map((s) => s.ticker).join(',')}
+                    x="0" y="0" height={H}
+                    initial={reduced ? { width: W } : { width: 0 }}
+                    animate={{ width: W }}
+                    transition={{ duration: 0.7, ease: 'easeOut' }}
+                  />
+                </clipPath>
+              </defs>
+
               {/* zero baseline */}
               <line x1="0" y1={zeroY} x2={W} y2={zeroY} stroke="var(--color-border-base)" strokeWidth="1" strokeDasharray="4 4" />
 
-              {/* series lines */}
-              {series.map((s, si) => {
-                const path = s.pct
-                  .map((v, i) => `${i === 0 ? 'M' : 'L'}${((i / (maxLen - 1)) * W).toFixed(1)},${(H - ((v - min) / range) * H).toFixed(1)}`)
-                  .join(' ')
-                return <path key={s.ticker} d={path} fill="none" stroke={SERIES_COLORS[si % SERIES_COLORS.length]} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-              })}
+              {/* series lines — draw in left-to-right whenever the set changes */}
+              <g clipPath="url(#cmp-reveal)">
+                {series.map((s, si) => {
+                  const path = s.pct
+                    .map((v, i) => `${i === 0 ? 'M' : 'L'}${((i / (maxLen - 1)) * W).toFixed(1)},${(H - ((v - min) / range) * H).toFixed(1)}`)
+                    .join(' ')
+                  return <path key={s.ticker} d={path} fill="none" stroke={SERIES_COLORS[si % SERIES_COLORS.length]} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                })}
+              </g>
 
               {/* crosshair + points */}
               {hoverIdx != null && (
@@ -125,14 +141,20 @@ export default function CompareChart({ tickers, period = '1mo' }: { tickers: str
 
           <div className="flex flex-wrap gap-4 mt-3">
             {series.map((s, si) => (
-              <span key={s.ticker} className="flex items-center gap-1.5 text-[12px]">
+              <motion.span
+                key={s.ticker}
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2 + si * 0.08, duration: 0.3 }}
+                className="flex items-center gap-1.5 text-[12px]"
+              >
                 <span className="w-2 h-2 rounded-full" style={{ background: SERIES_COLORS[si % SERIES_COLORS.length] }} />
                 <StockLogo ticker={s.ticker} size={14} />
                 <span className="text-body font-mono font-semibold">{s.ticker}</span>
                 <span className={s.total >= 0 ? 'text-gain' : 'text-loss'}>
                   {s.total >= 0 ? '+' : ''}{s.total.toFixed(1)}%
                 </span>
-              </span>
+              </motion.span>
             ))}
           </div>
         </>
