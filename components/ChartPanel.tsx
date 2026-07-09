@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip,
   ResponsiveContainer, CartesianGrid, ReferenceLine,
@@ -70,12 +70,17 @@ export default function ChartPanel({ asset, onClose, onNews }: Props) {
   const [period,    setPeriod]  = useState<Period>('1mo')
   const [chartData, setChart]   = useState<ChartData | null>(null)
   const [loading,   setLoading] = useState(false)
+  const cache = useRef<Record<string, ChartData>>({})
 
   const load = useCallback(async (ticker: string, p: Period) => {
+    const key = `${ticker}:${p}`
+    const cached = cache.current[key]
+    if (cached) { setChart(cached); setLoading(false); return }
     setLoading(true)
-    setChart(null)
+    // Keep the previous chart visible while the new one loads (no blank flash)
     try {
       const data = await fetchChart(ticker, p)
+      cache.current[key] = data
       setChart(data)
     } catch (e) {
       console.error(e)
@@ -267,6 +272,8 @@ export default function ChartPanel({ asset, onClose, onNews }: Props) {
                   fill="url(#chartGradient)"
                   dot={false}
                   activeDot={{ r: 3, fill: lineColor, stroke: '#0f1117', strokeWidth: 2 }}
+                  animationDuration={500}
+                  animationEasing="ease-out"
                 />
               </AreaChart>
             </ResponsiveContainer>

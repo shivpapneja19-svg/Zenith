@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback } from 'react'
 import InsightsCard from '@/components/InsightsCard'
 import NetWorthHero from '@/components/NetWorthHero'
 import HoldingsList from '@/components/HoldingsList'
-import SectorDonut from '@/components/SectorDonut'
 import OnboardingPrompt from '@/components/OnboardingPrompt'
 import { fetchPositions } from '@/app/lib/api'
 import { useAuth, isPaid } from '@/app/lib/AuthContext'
@@ -57,13 +56,8 @@ export default function DashboardPage() {
           </h1>
         </div>
 
-        {/* Net worth hero + trend, with the allocation donut right beside it */}
-        <div className="grid md:grid-cols-[1.5fr_1fr] gap-8 items-start">
-          <NetWorthHero />
-          <div className="md:pt-8">
-            <SectorDonut />
-          </div>
-        </div>
+        {/* Net worth hero + trend */}
+        <NetWorthHero />
 
         {/* AI insight — the Zenith edge, up front */}
         <InsightsCard />
