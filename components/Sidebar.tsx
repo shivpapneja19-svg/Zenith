@@ -21,50 +21,55 @@ export default function Sidebar({ onAIOpen }: Props) {
   const paid = isPaid(user)
 
   return (
-    <nav className="w-[52px] bg-panel border-r border-border-base flex flex-col items-center py-3.5 gap-1 flex-shrink-0">
-      {NAV_ITEMS.filter((i) => !i.paidOnly || paid).map(({ icon, tooltip, href }) => {
-        const active = pathname === href
-        return (
+    <nav className="flex flex-col items-center py-3 pl-2.5 pr-1.5 flex-shrink-0">
+      <div className="flex flex-col items-center gap-1.5 bg-panel/80 border border-border-base rounded-2xl py-3 px-1.5 h-full">
+        {NAV_ITEMS.filter((i) => !i.paidOnly || paid).map(({ icon, tooltip, href }) => {
+          const active = pathname === href
+          return (
+            <Link
+              key={href}
+              href={href}
+              data-tooltip={tooltip}
+              aria-label={tooltip}
+              className={`relative w-9 h-9 rounded-xl flex items-center justify-center text-sm transition-all duration-200
+                ${active
+                  ? 'bg-accent-teal/15 text-accent-teal'
+                  : 'text-muted hover:bg-hover hover:text-label'
+                }`}
+            >
+              {active && (
+                <span className="absolute -left-[9px] top-1/2 -translate-y-1/2 w-[3px] h-4 rounded-full bg-accent-teal" />
+              )}
+              {icon}
+            </Link>
+          )
+        })}
+
+        <div className="w-6 h-px bg-border-base my-1" />
+
+        <button
+          data-tooltip="AI Analyst"
+          aria-label="Open AI Analyst panel"
+          onClick={onAIOpen}
+          className="w-9 h-9 rounded-xl flex items-center justify-center text-sm text-muted hover:bg-accent-teal/10 hover:text-accent-teal transition-all duration-200"
+        >
+          ⬡
+        </button>
+
+        <div className="mt-auto">
           <Link
-            key={href}
-            href={href}
-            data-tooltip={tooltip}
-            aria-label={tooltip}
-            className={`w-9 h-9 rounded-lg flex items-center justify-center text-sm transition-colors
-              ${active
-                ? 'bg-hover text-accent-blue'
+            href="/settings"
+            data-tooltip="Settings"
+            aria-label="Settings"
+            className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs transition-all duration-200
+              ${pathname === '/settings'
+                ? 'bg-accent-teal/15 text-accent-teal'
                 : 'text-muted hover:bg-hover hover:text-label'
               }`}
           >
-            {icon}
+            ⚙
           </Link>
-        )
-      })}
-
-      <div className="w-6 h-px bg-border-base my-1" />
-
-      <button
-        data-tooltip="AI Analyst"
-        aria-label="Open AI Analyst panel"
-        onClick={onAIOpen}
-        className="w-9 h-9 rounded-lg flex items-center justify-center text-sm text-muted hover:bg-hover hover:text-accent-blue transition-colors"
-      >
-        ⬡
-      </button>
-
-      <div className="mt-auto">
-        <Link
-          href="/settings"
-          data-tooltip="Settings"
-          aria-label="Settings"
-          className={`w-9 h-9 rounded-lg flex items-center justify-center text-xs transition-colors
-            ${pathname === '/settings'
-              ? 'bg-hover text-accent-blue'
-              : 'text-muted hover:bg-hover hover:text-label'
-            }`}
-        >
-          ⚙
-        </Link>
+        </div>
       </div>
     </nav>
   )

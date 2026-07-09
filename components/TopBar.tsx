@@ -35,7 +35,7 @@ const SENTIMENT_COLOR: Record<string, string> = {
   'neutral':  'text-muted',
 }
 
-export default function TopBar() {
+export default function TopBar({ onCommand }: { onCommand?: () => void }) {
   const { user } = useAuth()
   const [regime, setRegime] = useState<MarketRegime | null>(null)
   const [time, setTime] = useState('')
@@ -89,6 +89,19 @@ export default function TopBar() {
       )}
 
       <div className="ml-auto flex items-center gap-3">
+        {/* Command palette trigger */}
+        <button
+          onClick={onCommand}
+          className="flex items-center gap-2 bg-card border border-border-base rounded-lg pl-2.5 pr-2 py-1.5 hover:border-border-hover transition-colors group"
+          title="Command palette"
+        >
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-muted group-hover:text-body transition-colors">
+            <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+          </svg>
+          <span className="text-muted text-[10px] group-hover:text-body transition-colors hidden sm:inline">Search</span>
+          <kbd className="text-subtle text-[9px] font-mono border border-border-base rounded px-1 py-0.5 hidden sm:inline">⌘K</kbd>
+        </button>
+
         {/* Bell icon */}
         <button
           onClick={() => setAlertsOpen(true)}

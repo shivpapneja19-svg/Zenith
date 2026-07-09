@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { motion } from 'framer-motion'
 import type { Position } from '@/data/mock'
 import { fetchPositions } from '@/app/lib/api'
 import StockLogo from '@/components/StockLogo'
@@ -76,14 +77,17 @@ function XSEDrawer({ pos }: { pos: Position }) {
   )
 }
 
-function PositionRow({ pos }: { pos: Position }) {
+function PositionRow({ pos, index }: { pos: Position; index: number }) {
   const [expanded, setExpanded] = useState(false)
   const signal = SIGNAL_STYLES[pos.signal] ?? SIGNAL_FALLBACK
   const crowd = CROWD_STYLES[pos.crowdLabel] ?? CROWD_FALLBACK
 
   return (
     <>
-      <div
+      <motion.div
+        initial={{ opacity: 0, x: -8 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ delay: index * 0.04, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
         onClick={() => setExpanded(!expanded)}
         className="grid grid-cols-[2fr_1fr_1fr_0.8fr_0.8fr_1fr_1fr] px-4 py-2.5 border-b border-hover last:border-0 items-center hover:bg-hover transition-colors cursor-pointer"
       >
@@ -128,7 +132,7 @@ function PositionRow({ pos }: { pos: Position }) {
         <div className="flex justify-end">
           <span className={`text-muted text-[9px] transition-transform ${expanded ? 'rotate-180' : ''}`}>▾</span>
         </div>
-      </div>
+      </motion.div>
 
       {/* XSE Drawer — 01 */}
       {expanded && <XSEDrawer pos={pos} />}
@@ -149,7 +153,12 @@ export default function PositionsTable() {
         <span className="text-label text-[10px] font-semibold uppercase tracking-[1.5px]">Positions</span>
         <div className="flex items-center gap-2.5">
           <span className="text-subtle text-[9px]">{positions.length} holdings · click row for signal</span>
-          <button className="text-accent-blue text-[9px] hover:text-accent-blue/80 transition-colors">+ Add</button>
+          <button
+            onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))}
+            className="text-accent-blue text-[9px] hover:text-accent-blue/80 transition-colors"
+          >
+            + Add
+          </button>
         </div>
       </div>
 
@@ -161,7 +170,7 @@ export default function PositionsTable() {
       </div>
 
       <div className="overflow-y-auto flex-1">
-        {positions.map((pos) => <PositionRow key={pos.ticker} pos={pos} />)}
+        {positions.map((pos, i) => <PositionRow key={pos.ticker} pos={pos} index={i} />)}
       </div>
     </div>
   )

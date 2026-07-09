@@ -5,6 +5,7 @@ import { useRouter, usePathname } from 'next/navigation'
 import TopBar from '@/components/TopBar'
 import Sidebar from '@/components/Sidebar'
 import AIPanel from '@/components/AIPanel'
+import CommandPalette from '@/components/CommandPalette'
 import { useAuth } from '@/app/lib/AuthContext'
 
 const PUBLIC_PATHS = ['/login']
@@ -40,7 +41,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex flex-col h-screen overflow-hidden">
-      <TopBar />
+      <TopBar onCommand={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))} />
       <div className="flex flex-1 min-h-0">
         <Sidebar onAIOpen={() => setAiOpen(true)} />
         <main className="flex-1 overflow-y-auto">
@@ -48,6 +49,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
       <AIPanel open={aiOpen} onClose={() => setAiOpen(false)} />
+      <CommandPalette onOpenAI={() => setAiOpen(true)} />
     </div>
   )
 }
