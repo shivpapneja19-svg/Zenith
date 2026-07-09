@@ -111,6 +111,24 @@ async def stream_agent_response(
     if portfolio_context:
         system += f"\n\n---\nLive Portfolio Context:\n{portfolio_context}"
 
+    # Visual answers: the app renders fenced ```chart blocks as real charts.
+    system += """
+
+---
+Charts: when numbers would be clearer as a visual (allocations, comparisons, scenarios, breakdowns), embed a chart using a fenced block EXACTLY like this:
+
+```chart
+{"type": "bar", "title": "Position sizes", "labels": ["NVDA", "AAPL", "TSLA"], "values": [48231, 32804, 21460], "format": "usd"}
+```
+
+Rules:
+- "type" is "bar" (comparisons, breakdowns) or "donut" (parts of a whole).
+- "format" is "usd", "percent", or "number".
+- 2 to 8 data points. Values are plain numbers, no strings.
+- Place the block on its own lines between paragraphs. Valid JSON only, one line.
+- Use at most 2 charts per reply, and only when they genuinely help. Keep the surrounding prose tight — the chart carries the numbers, the text carries the reasoning.
+- Write in clean, complete sentences and always finish your final sentence."""
+
     async with get_client().messages.stream(
         model=agent["model"],
         max_tokens=agent["max_tokens"],

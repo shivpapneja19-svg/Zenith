@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react'
 import { streamChat, streamBriefing } from '@/app/lib/api'
+import AgentChart, { splitMessageContent } from '@/components/AgentChart'
 import { getAccessToken } from '@/app/lib/auth'
 
 type Props = {
@@ -301,13 +302,26 @@ export default function AIPanel({ open, onClose }: Props) {
                       ))}
                     </span>
                   ) : (
-                    <p className="text-body text-[11px] leading-[1.75] font-sans whitespace-pre-wrap m-0">
-                      {msg.content}
+                    <div className="min-w-0">
+                      {splitMessageContent(msg.content).map((seg, si) =>
+                        seg.kind === 'chart' ? (
+                          <AgentChart key={si} spec={seg.spec} />
+                        ) : seg.kind === 'pending' ? (
+                          <div key={si} className="my-2.5 flex items-center gap-2 text-subtle text-[10px]">
+                            <span className="w-3 h-3 border border-subtle border-t-accent-teal rounded-full animate-spin" />
+                            Drawing chart…
+                          </div>
+                        ) : (
+                          <p key={si} className="text-body text-[11px] leading-[1.75] font-sans whitespace-pre-wrap m-0">
+                            {seg.text}
+                          </p>
+                        )
+                      )}
                       {msg.streaming && (
                         <span className="inline-block w-[2px] h-[13px] bg-accent-blue/70 ml-[2px] align-middle rounded-full"
                           style={{ animation: 'cursor-blink 1s step-start infinite' }} />
                       )}
-                    </p>
+                    </div>
                   )}
                 </div>
               </div>
