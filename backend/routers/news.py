@@ -83,7 +83,11 @@ async def get_news_item(item_id: int, db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/news/{item_id}/analyze")
-async def analyze_news(item_id: int, db: AsyncSession = Depends(get_db)):
+async def analyze_news(
+    item_id: int,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     """Stream a Claude analysis of how this news affects the user's portfolio."""
     # Fetch the article
     result = await db.execute(select(NewsItem).where(NewsItem.id == item_id))
@@ -91,8 +95,8 @@ async def analyze_news(item_id: int, db: AsyncSession = Depends(get_db)):
     if not item:
         raise HTTPException(status_code=404, detail="News item not found")
 
-    # Fetch portfolio positions
-    pos_result = await db.execute(select(Position))
+    # This user's holdings only
+    pos_result = await db.execute(select(Position).where(Position.user_id == current_user.id))
     positions = pos_result.scalars().all()
     portfolio_str = ", ".join(
         f"{p.ticker} ({p.company}, {p.shares} shares)" for p in positions
@@ -115,11 +119,11 @@ Provide a concise portfolio impact assessment."""
     def stream_gen():
         with client.messages.stream(
             model="claude-haiku-4-5-20251001",
-            max_tokens=320,
+            max_tokens=500,
             messages=[{"role": "user", "content": prompt}],
             system=(
                 "You are a senior equity analyst reviewing how a news development affects a client's specific portfolio. "
-                "Write 3-4 sentences. Lead with the key implication for their holdings — name the specific tickers affected and explain the directional pressure and why. "
+                "Write 3-4 complete sentences and always finish your final sentence. Lead with the key implication for their holdings — name the specific tickers affected and explain the directional pressure and why. "
                 "If the news is not material to their positions, say so plainly and briefly. "
                 "Be direct and professional. No hedging for its own sake, no filler phrases, no sign-offs."
             ),
@@ -146,7 +150,11 @@ async def news_for_ticker(ticker: str, db: AsyncSession = Depends(get_db), limit
 
 
 @router.get("/stock/{ticker}/take")
-async def stock_take(ticker: str, db: AsyncSession = Depends(get_db)):
+async def stock_take(
+    ticker: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     """Stream a short AI take on a specific stock: what it is and what to watch."""
     t = ticker.strip().upper()
 
@@ -166,11 +174,11 @@ Give a brief, useful read on this stock right now."""
     def gen():
         with client.messages.stream(
             model="claude-haiku-4-5-20251001",
-            max_tokens=220,
+            max_tokens=350,
             messages=[{"role": "user", "content": prompt}],
             system=(
                 "You are an equity analyst giving a retail investor a quick, plain-English read on a single stock. "
-                "Write 2-3 sentences: what's driving it lately and the one thing to watch. "
+                "Write 2-3 complete sentences and always finish your final sentence: what's driving it lately and the one thing to watch. "
                 "Direct and professional. No hedging filler, no disclaimers, no sign-off."
             ),
         ) as stream:

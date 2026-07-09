@@ -5,6 +5,7 @@ from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
+from deps import get_current_user
 from models import Position, NewsItem
 from schemas.market import (
     MetricOut, PriceOut, SectorOut,
@@ -52,8 +53,8 @@ def _now_et() -> str:
 
 
 @router.get("/market/prices", response_model=list[PriceOut])
-async def get_prices(db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Position))
+async def get_prices(db: AsyncSession = Depends(get_db), current_user=Depends(get_current_user)):
+    result = await db.execute(select(Position).where(Position.user_id == current_user.id))
     tickers = [p.ticker for p in result.scalars().all()]
     quotes = await get_batch_quotes(tickers)
     return [
@@ -63,8 +64,8 @@ async def get_prices(db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/market/metrics", response_model=list[MetricOut])
-async def get_metrics(db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Position))
+async def get_metrics(db: AsyncSession = Depends(get_db), current_user=Depends(get_current_user)):
+    result = await db.execute(select(Position).where(Position.user_id == current_user.id))
     positions = result.scalars().all()
     tickers = [p.ticker for p in positions]
     quotes = await get_batch_quotes(tickers)
@@ -85,14 +86,12 @@ async def get_metrics(db: AsyncSession = Depends(get_db)):
                   change=f"${day_gain:+,.0f} today",       direction=direction(day_gain)),
         MetricOut(label="Day Return",     value=f"${day_gain:+,.0f}",
                   change=f"{day_pct:+.2f}% vs yesterday",  direction=direction(day_gain)),
-        MetricOut(label="Cash Available", value="$12,400",
-                  change="across all accounts",             direction="neutral"),
     ]
 
 
 @router.get("/market/sectors", response_model=list[SectorOut])
-async def get_sectors(db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Position))
+async def get_sectors(db: AsyncSession = Depends(get_db), current_user=Depends(get_current_user)):
+    result = await db.execute(select(Position).where(Position.user_id == current_user.id))
     positions = result.scalars().all()
     tickers = [p.ticker for p in positions]
     quotes = await get_batch_quotes(tickers)

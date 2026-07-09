@@ -162,12 +162,16 @@ export default function NewsPanel({ item, onClose }: Props) {
   const queueRef      = useRef('')
   const fetchDoneRef  = useRef(false)
   const dripRef       = useRef<ReturnType<typeof setInterval> | null>(null)
+  // Only the newest analysis run may write — kills StrictMode double-streams
+  // that interleave two responses into garbled text.
+  const genRef        = useRef(0)
 
   const stopDrip = useCallback(() => {
     if (dripRef.current) { clearInterval(dripRef.current); dripRef.current = null }
   }, [])
 
   const startDrip = useCallback(() => {
+    if (dripRef.current) clearInterval(dripRef.current)
     dripRef.current = setInterval(() => {
       if (queueRef.current.length === 0) {
         if (fetchDoneRef.current) { stopDrip(); setStreaming(false) }
@@ -180,6 +184,7 @@ export default function NewsPanel({ item, onClose }: Props) {
   }, [stopDrip])
 
   const runAnalysis = useCallback(async (id: number) => {
+    const gen = ++genRef.current
     setAnalysis('')
     setStreaming(true)
     queueRef.current     = ''
@@ -187,12 +192,13 @@ export default function NewsPanel({ item, onClose }: Props) {
     startDrip()
     try {
       for await (const chunk of streamNewsAnalysis(id)) {
+        if (genRef.current !== gen) return // superseded by a newer run
         queueRef.current += chunk
       }
     } catch (e) {
       console.error(e)
     } finally {
-      fetchDoneRef.current = true
+      if (genRef.current === gen) fetchDoneRef.current = true
     }
   }, [startDrip])
 

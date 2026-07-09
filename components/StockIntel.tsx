@@ -19,30 +19,40 @@ export default function StockIntel({ ticker, onNews }: { ticker: string; onNews?
   const [take, setTake] = useState('')
   const [takeLoading, setTakeLoading] = useState(true)
   const [news, setNews] = useState<NewsLite[]>([])
-  const activeTicker = useRef(ticker)
+  // Generation counter: only the latest stream may write. Prevents React
+  // StrictMode double-mounts (or rapid ticker switches) from running two
+  // streams at once and interleaving their text into garbled output.
+  const generation = useRef(0)
 
   useEffect(() => {
-    activeTicker.current = ticker
+    const gen = ++generation.current
     setTake('')
     setTakeLoading(true)
     setNews([])
 
     fetchTickerNews(ticker, 4).then((n) => {
-      if (activeTicker.current === ticker) setNews(n)
+      if (generation.current === gen) setNews(n)
     }).catch(() => {})
 
     ;(async () => {
+      let buffer = ''
       try {
         for await (const chunk of streamStockTake(ticker)) {
-          if (activeTicker.current !== ticker) return
-          setTake((prev) => prev + chunk)
+          if (generation.current !== gen) return
+          buffer += chunk
+          setTake(buffer) // set, never append state — immune to double-writers
         }
       } catch {
-        if (activeTicker.current === ticker) setTake('Analysis unavailable right now.')
+        if (generation.current === gen) setTake('Analysis unavailable right now.')
       } finally {
-        if (activeTicker.current === ticker) setTakeLoading(false)
+        if (generation.current === gen) setTakeLoading(false)
       }
     })()
+
+    return () => {
+      // Invalidate this generation on unmount/re-run (StrictMode fires this)
+      if (generation.current === gen) generation.current++
+    }
   }, [ticker])
 
   return (

@@ -19,13 +19,13 @@ export async function fetchBrokers() {
 // ─── Market ───────────────────────────────────────────────────────────────────
 
 export async function fetchMetrics() {
-  const res = await fetch(`${BASE}/market/metrics`, { cache: 'no-store' })
+  const res = await authFetch(`${BASE}/market/metrics`, { cache: 'no-store' })
   if (!res.ok) throw new Error("Failed to fetch metrics")
   return res.json()
 }
 
 export async function fetchSectors() {
-  const res = await fetch(`${BASE}/market/sectors`, { cache: 'no-store' })
+  const res = await authFetch(`${BASE}/market/sectors`, { cache: 'no-store' })
   if (!res.ok) throw new Error("Failed to fetch sectors")
   return res.json()
 }
@@ -75,7 +75,7 @@ export async function fetchNews(limit = 40) {
 }
 
 export async function* streamNewsAnalysis(itemId: number): AsyncGenerator<string> {
-  const res = await fetch(`${BASE}/news/${itemId}/analyze`, { cache: 'no-store' })
+  const res = await authFetch(`${BASE}/news/${itemId}/analyze`, { cache: 'no-store' })
   if (!res.ok || !res.body) throw new Error("Analysis failed")
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
@@ -218,7 +218,7 @@ export async function fetchTickerNews(ticker: string, limit = 4) {
 }
 
 export async function* streamStockTake(ticker: string): AsyncGenerator<string> {
-  const res = await fetch(`${BASE}/stock/${encodeURIComponent(ticker)}/take`, { cache: 'no-store' })
+  const res = await authFetch(`${BASE}/stock/${encodeURIComponent(ticker)}/take`, { cache: 'no-store' })
   if (!res.ok || !res.body) throw new Error('take failed')
   const reader = res.body.getReader()
   const decoder = new TextDecoder()

@@ -53,6 +53,9 @@ export default function AIPanel({ open, onClose }: Props) {
   const fetchDoneRef    = useRef(false)            // true once fetch loop ends
   const dripAgentRef    = useRef<AgentId>('analyst')
   const dripIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  // Only the newest stream may append — prevents StrictMode double-runs
+  // from interleaving two responses into garbled text
+  const genRef          = useRef(0)
 
   const messages = histories[activeAgent]
 
@@ -118,6 +121,7 @@ export default function AIPanel({ open, onClose }: Props) {
 
   async function runBriefing() {
     if (isStreaming) return
+    const gen = ++genRef.current
     const agent: AgentId = 'analyst'
     stopDrip()
     queueRef.current = ''
@@ -130,6 +134,7 @@ export default function AIPanel({ open, onClose }: Props) {
     startDrip(agent)
     try {
       for await (const chunk of streamBriefing()) {
+        if (genRef.current !== gen) return // superseded by a newer stream
         queueRef.current += chunk
       }
       fetchDoneRef.current = true
@@ -147,6 +152,7 @@ export default function AIPanel({ open, onClose }: Props) {
   async function sendMessage(text: string) {
     if (!text.trim() || isStreaming) return
 
+    const gen = ++genRef.current
     const agent = activeAgent
     const userMsg: Message = { role: 'user', content: text.trim() }
     const updatedHistory = [...histories[agent], userMsg]
@@ -168,6 +174,7 @@ export default function AIPanel({ open, onClose }: Props) {
         agent,
         updatedHistory.map(({ role, content }) => ({ role, content })),
       )) {
+        if (genRef.current !== gen) return // superseded
         queueRef.current += chunk
       }
       fetchDoneRef.current = true
