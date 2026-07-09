@@ -5,8 +5,6 @@ import InsightsCard from '@/components/InsightsCard'
 import NetWorthHero from '@/components/NetWorthHero'
 import HoldingsList from '@/components/HoldingsList'
 import SectorDonut from '@/components/SectorDonut'
-import NewsFeed from '@/components/NewsFeed'
-import NewsPanel, { type NewsItem } from '@/components/NewsPanel'
 import OnboardingPrompt from '@/components/OnboardingPrompt'
 import { fetchPositions } from '@/app/lib/api'
 import { useAuth, isPaid } from '@/app/lib/AuthContext'
@@ -15,7 +13,6 @@ import { useRouter } from 'next/navigation'
 export default function DashboardPage() {
   const { user, loading } = useAuth()
   const router = useRouter()
-  const [selectedNews, setSelectedNews] = useState<NewsItem | null>(null)
   const [hasPositions, setHasPositions] = useState<boolean | null>(null)
 
   // Explorer plan has no portfolio dashboard: their home is Markets
@@ -60,25 +57,20 @@ export default function DashboardPage() {
           </h1>
         </div>
 
-        {/* Net worth hero + trend */}
-        <NetWorthHero />
+        {/* Net worth hero + trend, with the allocation donut right beside it */}
+        <div className="grid md:grid-cols-[1.5fr_1fr] gap-8 items-start">
+          <NetWorthHero />
+          <div className="md:pt-8">
+            <SectorDonut />
+          </div>
+        </div>
 
         {/* AI insight — the Zenith edge, up front */}
         <InsightsCard />
 
-        {/* Holdings */}
+        {/* Holdings — click any to see its chart, news, and AI take */}
         <HoldingsList />
-
-        {/* Allocation + relevant news */}
-        <div className="grid md:grid-cols-2 gap-6">
-          <SectorDonut />
-          <div className="min-h-0">
-            <NewsFeed onSelect={setSelectedNews} />
-          </div>
-        </div>
       </div>
-
-      <NewsPanel item={selectedNews} onClose={() => setSelectedNews(null)} />
     </div>
   )
 }

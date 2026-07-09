@@ -68,8 +68,8 @@ export async function fetchChart(ticker: string, period: string) {
 
 // ─── News ─────────────────────────────────────────────────────────────────────
 
-export async function fetchNews() {
-  const res = await authFetch(`${BASE}/news`, { cache: 'no-store' })
+export async function fetchNews(limit = 40) {
+  const res = await authFetch(`${BASE}/news?limit=${limit}`, { cache: 'no-store' })
   if (!res.ok) throw new Error("Failed to fetch news")
   return res.json()
 }
@@ -208,5 +208,29 @@ export type TrendingStock = {
 export async function fetchTrending(count = 6): Promise<TrendingStock[]> {
   const res = await authFetch(`${BASE}/market/trending?count=${count}`, { cache: 'no-store' })
   if (!res.ok) return []
+  return res.json()
+}
+
+export async function fetchTickerNews(ticker: string, limit = 4) {
+  const res = await authFetch(`${BASE}/news/ticker/${encodeURIComponent(ticker)}?limit=${limit}`, { cache: 'no-store' })
+  if (!res.ok) return []
+  return res.json()
+}
+
+export async function* streamStockTake(ticker: string): AsyncGenerator<string> {
+  const res = await fetch(`${BASE}/stock/${encodeURIComponent(ticker)}/take`, { cache: 'no-store' })
+  if (!res.ok || !res.body) throw new Error('take failed')
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    yield decoder.decode(value)
+  }
+}
+
+export async function fetchNewsById(id: number) {
+  const res = await authFetch(`${BASE}/news/${id}`, { cache: 'no-store' })
+  if (!res.ok) return null
   return res.json()
 }

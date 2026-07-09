@@ -66,12 +66,11 @@ async def get_news(
 ):
     tickers = await _user_tickers(current_user.id, db)
     result = await db.execute(
-        select(NewsItem).order_by(desc(NewsItem.fetched_at)).limit(limit * 3)
+        select(NewsItem).order_by(desc(NewsItem.fetched_at)).limit(limit)
     )
-    items = [_build_item(i, tickers) for i in result.scalars().all()]
-    # Your stocks first, then the general tape; recency preserved within groups
-    items.sort(key=lambda x: (not x.relevant,))
-    return items[:limit]
+    # Pure recency: "All markets" shows the latest. The frontend filters
+    # "For you" (relevant) and "High impact" from this list.
+    return [_build_item(i, tickers) for i in result.scalars().all()]
 
 
 @router.get("/news/{item_id}", response_model=NewsItemOut)
@@ -97,10 +96,12 @@ async def analyze_news(item_id: int, db: AsyncSession = Depends(get_db)):
     positions = pos_result.scalars().all()
     portfolio_str = ", ".join(
         f"{p.ticker} ({p.company}, {p.shares} shares)" for p in positions
-    )
+    ) or "no linked holdings"
 
-    affected = AFFECTED_MAP.get(item.macro_vector, [])
-    affected_str = ", ".join(affected) if affected else "none in particular"
+    # Real AI-classified affected tickers from ingestion + the article's own ticker
+    affected = [t for t in (item.affected_tickers or "").split(",") if t]
+    all_tickers = [item.ticker, *affected]
+    affected_str = ", ".join(dict.fromkeys(t for t in all_tickers if t)) or "none in particular"
 
     prompt = f"""Headline: "{item.headline}" ({item.source})
 Macro classification: {item.macro_vector}, {item.impact} impact
@@ -127,3 +128,53 @@ Provide a concise portfolio impact assessment."""
                 yield text
 
     return StreamingResponse(stream_gen(), media_type="text/plain")
+
+
+@router.get("/news/ticker/{ticker}", response_model=list[NewsItemOut])
+async def news_for_ticker(ticker: str, db: AsyncSession = Depends(get_db), limit: int = 5):
+    """Recent news mentioning a specific ticker (by primary ticker or affected list)."""
+    t = ticker.strip().upper()
+    result = await db.execute(
+        select(NewsItem).order_by(desc(NewsItem.fetched_at)).limit(120)
+    )
+    items = result.scalars().all()
+    matched = [
+        i for i in items
+        if i.ticker == t or t in (i.affected_tickers or "").split(",")
+    ]
+    return [_build_item(i, {t}) for i in matched[:limit]]
+
+
+@router.get("/stock/{ticker}/take")
+async def stock_take(ticker: str, db: AsyncSession = Depends(get_db)):
+    """Stream a short AI take on a specific stock: what it is and what to watch."""
+    t = ticker.strip().upper()
+
+    # Pull any recent headlines about it for context
+    result = await db.execute(select(NewsItem).order_by(desc(NewsItem.fetched_at)).limit(120))
+    items = result.scalars().all()
+    heads = [i.headline for i in items if i.ticker == t or t in (i.affected_tickers or "").split(",")][:4]
+    heads_str = "; ".join(heads) if heads else "no notable recent headlines"
+
+    prompt = f"""Stock: {t}
+Recent headlines: {heads_str}
+
+Give a brief, useful read on this stock right now."""
+
+    client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
+
+    def gen():
+        with client.messages.stream(
+            model="claude-haiku-4-5-20251001",
+            max_tokens=220,
+            messages=[{"role": "user", "content": prompt}],
+            system=(
+                "You are an equity analyst giving a retail investor a quick, plain-English read on a single stock. "
+                "Write 2-3 sentences: what's driving it lately and the one thing to watch. "
+                "Direct and professional. No hedging filler, no disclaimers, no sign-off."
+            ),
+        ) as stream:
+            for text in stream.text_stream:
+                yield text
+
+    return StreamingResponse(gen(), media_type="text/plain")

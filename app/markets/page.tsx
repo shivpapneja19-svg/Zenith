@@ -1,9 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { motion } from 'framer-motion'
-import { fetchTrending, fetchWatchlist, addToWatchlist, removeFromWatchlist, type TrendingStock, type WatchlistQuote } from '@/app/lib/api'
+import { useEffect, useRef, useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { fetchTrending, fetchWatchlist, addToWatchlist, removeFromWatchlist, fetchNewsById, type TrendingStock, type WatchlistQuote } from '@/app/lib/api'
 import ChartPanel, { type AssetInfo } from '@/components/ChartPanel'
+import NewsPanel, { type NewsItem } from '@/components/NewsPanel'
 import TickerSearch from '@/components/TickerSearch'
 import CompareChart from '@/components/CompareChart'
 import StockLogo from '@/components/StockLogo'
@@ -16,7 +17,20 @@ export default function MarketsPage() {
   const [watchlist, setWatchlist] = useState<WatchlistQuote[]>([])
   const [compare, setCompare] = useState<string[]>([])
   const [selected, setSelected] = useState<AssetInfo | null>(null)
+  const [selectedNews, setSelectedNews] = useState<NewsItem | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const compareRef = useRef<HTMLDivElement>(null)
+
+  const openNews = (id: number) => fetchNewsById(id).then((n) => n && setSelectedNews(n)).catch(() => {})
+
+  // Auto-scroll to the comparison the moment a 2nd stock is selected
+  const prevCompareLen = useRef(0)
+  useEffect(() => {
+    if (compare.length >= 2 && prevCompareLen.current < 2) {
+      setTimeout(() => compareRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120)
+    }
+    prevCompareLen.current = compare.length
+  }, [compare.length])
 
   const loadWatchlist = () => fetchWatchlist().then(setWatchlist).catch(() => {})
 
@@ -153,10 +167,24 @@ export default function MarketsPage() {
         </div>
 
         {/* Compare chart */}
-        {compare.length >= 2 && <CompareChart tickers={compare} />}
+        <div ref={compareRef}>
+          <AnimatePresence>
+            {compare.length >= 2 && (
+              <motion.div
+                initial={{ opacity: 0, y: 20, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 10 }}
+                transition={{ duration: 0.5, ease: EASE }}
+              >
+                <CompareChart tickers={compare} />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
 
-      <ChartPanel asset={selected} onClose={() => setSelected(null)} />
+      <ChartPanel asset={selected} onClose={() => setSelected(null)} onNews={openNews} />
+      <NewsPanel item={selectedNews} onClose={() => setSelectedNews(null)} />
     </div>
   )
 }

@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import type { Position } from '@/data/mock'
-import { fetchPositions } from '@/app/lib/api'
+import { fetchPositions, fetchNewsById } from '@/app/lib/api'
 import StockLogo from './StockLogo'
 import ChartPanel, { type AssetInfo } from './ChartPanel'
+import NewsPanel, { type NewsItem } from './NewsPanel'
 
 const SIGNAL_STYLE: Record<string, { label: string; cls: string }> = {
   'strong-buy': { label: 'Strong buy', cls: 'text-gain bg-gain/10 border-gain/25' },
@@ -21,10 +22,13 @@ const EASE = [0.22, 1, 0.36, 1] as const
 export default function HoldingsList() {
   const [positions, setPositions] = useState<Position[]>([])
   const [selected, setSelected] = useState<AssetInfo | null>(null)
+  const [selectedNews, setSelectedNews] = useState<NewsItem | null>(null)
 
   useEffect(() => {
     fetchPositions().then(setPositions).catch(console.error)
   }, [])
+
+  const openNews = (id: number) => fetchNewsById(id).then((n) => n && setSelectedNews(n)).catch(() => {})
 
   return (
     <div>
@@ -82,7 +86,8 @@ export default function HoldingsList() {
         })}
       </div>
 
-      <ChartPanel asset={selected} onClose={() => setSelected(null)} />
+      <ChartPanel asset={selected} onClose={() => setSelected(null)} onNews={openNews} />
+      <NewsPanel item={selectedNews} onClose={() => setSelectedNews(null)} />
     </div>
   )
 }

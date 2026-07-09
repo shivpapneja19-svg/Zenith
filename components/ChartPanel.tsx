@@ -7,6 +7,7 @@ import {
 } from 'recharts'
 import { fetchChart } from '@/app/lib/api'
 import StockLogo from './StockLogo'
+import StockIntel from './StockIntel'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -26,6 +27,7 @@ export type AssetInfo = {
 type Props = {
   asset: AssetInfo | null
   onClose: () => void
+  onNews?: (id: number) => void
 }
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -64,7 +66,7 @@ function ChartTooltip({ active, payload, label }: any) {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export default function ChartPanel({ asset, onClose }: Props) {
+export default function ChartPanel({ asset, onClose, onNews }: Props) {
   const [period,    setPeriod]  = useState<Period>('1mo')
   const [chartData, setChart]   = useState<ChartData | null>(null)
   const [loading,   setLoading] = useState(false)
@@ -204,8 +206,10 @@ export default function ChartPanel({ asset, onClose }: Props) {
           ))}
         </div>
 
+        {/* Scrollable body: chart + stats + intel */}
+        <div className="flex-1 min-h-0 overflow-y-auto">
         {/* Chart */}
-        <div className="flex-1 min-h-0 px-2 pb-2">
+        <div className="h-[260px] px-2 pb-2">
           {loading ? (
             <div className="h-full flex items-center justify-center">
               <div className="flex flex-col items-center gap-3">
@@ -271,7 +275,7 @@ export default function ChartPanel({ asset, onClose }: Props) {
 
         {/* Stats footer */}
         {points.length > 0 && (
-          <div className="px-5 py-3.5 border-t border-border-base flex gap-5 flex-shrink-0">
+          <div className="px-5 py-3.5 border-t border-border-base flex gap-5">
             {[
               { label: 'Period High', value: maxC.toFixed(2), color: 'text-gain'   },
               { label: 'Period Low',  value: minC.toFixed(2), color: 'text-loss'   },
@@ -285,6 +289,12 @@ export default function ChartPanel({ asset, onClose }: Props) {
             ))}
           </div>
         )}
+
+        {/* Contextual intelligence: AI take + recent news for this stock */}
+        <div className="border-t border-border-base">
+          <StockIntel ticker={asset.ticker} onNews={onNews} />
+        </div>
+        </div>
       </div>
     </>
   )
