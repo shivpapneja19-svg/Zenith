@@ -180,3 +180,19 @@ export async function fetchInsights(): Promise<Insight[]> {
   if (!res.ok) return []
   return res.json()
 }
+
+export type TrendPoint = { t: string; v: number }
+export type PortfolioTrend = {
+  period: string
+  points: TrendPoint[]
+  start_value: number
+  end_value: number
+  change: number
+  change_pct: number
+}
+
+export async function fetchTrend(period = '1mo'): Promise<PortfolioTrend> {
+  const res = await authFetch(`${BASE}/portfolio/trend?period=${period}`, { cache: 'no-store' })
+  if (!res.ok) throw new Error('Failed to fetch trend')
+  return res.json()
+}

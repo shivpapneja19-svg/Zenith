@@ -40,10 +40,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (!user) return null
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden">
-      <TopBar onCommand={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))} />
-      <div className="flex flex-1 min-h-0">
-        <Sidebar onAIOpen={() => setAiOpen(true)} />
+    <div className="flex h-screen overflow-hidden">
+      <Sidebar onAIOpen={() => setAiOpen(true)} />
+      <div className="flex flex-col flex-1 min-w-0">
+        <TopBar onCommand={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))} />
         <main className="flex-1 overflow-y-auto">
           {children}
         </main>

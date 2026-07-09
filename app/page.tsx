@@ -1,10 +1,9 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import BrokersStrip from '@/components/BrokersStrip'
-import MetricsRow from '@/components/MetricsRow'
 import InsightsCard from '@/components/InsightsCard'
-import PositionsTable from '@/components/PositionsTable'
+import NetWorthHero from '@/components/NetWorthHero'
+import HoldingsList from '@/components/HoldingsList'
 import SectorDonut from '@/components/SectorDonut'
 import NewsFeed from '@/components/NewsFeed'
 import NewsPanel, { type NewsItem } from '@/components/NewsPanel'
@@ -17,12 +16,12 @@ export default function DashboardPage() {
   const { user, loading } = useAuth()
   const router = useRouter()
   const [selectedNews, setSelectedNews] = useState<NewsItem | null>(null)
+  const [hasPositions, setHasPositions] = useState<boolean | null>(null)
 
   // Explorer plan has no portfolio dashboard: their home is Markets
   useEffect(() => {
     if (!loading && user && !isPaid(user)) router.replace('/markets')
   }, [loading, user, router])
-  const [hasPositions, setHasPositions] = useState<boolean | null>(null) // null = loading
 
   const checkPositions = useCallback(async () => {
     try {
@@ -35,7 +34,6 @@ export default function DashboardPage() {
 
   useEffect(() => { checkPositions() }, [checkPositions])
 
-  // Loading
   if (hasPositions === null) {
     return (
       <div className="flex items-center justify-center h-full">
@@ -44,36 +42,42 @@ export default function DashboardPage() {
     )
   }
 
-  // No broker linked yet
   if (!hasPositions) {
     return <OnboardingPrompt onLinked={checkPositions} />
   }
 
   const firstName = user?.full_name?.split(' ')[0] || null
-  const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
+  const hour = new Date().getHours()
+  const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
 
-  // Full dashboard
   return (
-    <div className="p-[18px] flex flex-col gap-3.5 h-full">
-      {/* Greeting */}
-      <div className="flex items-end justify-between">
+    <div className="overflow-y-auto h-full">
+      <div className="max-w-3xl mx-auto px-6 sm:px-8 py-10 flex flex-col gap-9">
+        {/* Greeting */}
         <div>
-          <h1 className="text-bright text-[17px] font-bold tracking-tight">
-            Hello{firstName ? `, ${firstName}` : ''}.
+          <h1 className="text-bright text-[15px] font-medium">
+            {greeting}{firstName ? `, ${firstName}` : ''}
           </h1>
-          <p className="text-muted text-[10px] mt-0.5">{today} · here's where your portfolio stands</p>
         </div>
-        <BrokersStrip />
-      </div>
-      <MetricsRow />
-      <InsightsCard />
-      <div className="flex gap-3 flex-1 min-h-0">
-        <PositionsTable />
-        <div className="flex flex-col gap-3 flex-1 min-h-0">
+
+        {/* Net worth hero + trend */}
+        <NetWorthHero />
+
+        {/* AI insight — the Zenith edge, up front */}
+        <InsightsCard />
+
+        {/* Holdings */}
+        <HoldingsList />
+
+        {/* Allocation + relevant news */}
+        <div className="grid md:grid-cols-2 gap-6">
           <SectorDonut />
-          <NewsFeed onSelect={setSelectedNews} />
+          <div className="min-h-0">
+            <NewsFeed onSelect={setSelectedNews} />
+          </div>
         </div>
       </div>
+
       <NewsPanel item={selectedNews} onClose={() => setSelectedNews(null)} />
     </div>
   )

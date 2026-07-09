@@ -3,16 +3,24 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useAuth, isPaid } from '@/app/lib/AuthContext'
+import ZenithLogo from './ZenithLogo'
 
 type Props = {
   onAIOpen: () => void
 }
 
-const NAV_ITEMS = [
-  { icon: '⊞', tooltip: 'Dashboard',        href: '/',        paidOnly: true },
-  { icon: '◈', tooltip: 'Markets',           href: '/markets', paidOnly: false },
-  { icon: '◉', tooltip: 'News Feed',         href: '/news',    paidOnly: false },
-  { icon: '⊡', tooltip: 'Connected Brokers', href: '/brokers', paidOnly: false },
+// Inline outline icons (stroke, 18px) — consistent, no emoji
+const Icon = ({ d, fill = false }: { d: string; fill?: boolean }) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="flex-shrink-0">
+    <path d={d} />
+  </svg>
+)
+
+const NAV = [
+  { label: 'Dashboard', href: '/', paidOnly: true, d: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 13h6v6h-6z' },
+  { label: 'Markets', href: '/markets', paidOnly: false, d: 'M4 18l5-6 4 3 7-9' },
+  { label: 'News', href: '/news', paidOnly: false, d: 'M4 5h16v14H4zM8 9h8M8 13h8M8 17h5' },
+  { label: 'Brokers', href: '/brokers', paidOnly: false, d: 'M3 10h18M6 6l6-3 6 3M6 10v8M18 10v8M10 10v8M14 10v8M4 18h16' },
 ]
 
 export default function Sidebar({ onAIOpen }: Props) {
@@ -20,56 +28,39 @@ export default function Sidebar({ onAIOpen }: Props) {
   const { user } = useAuth()
   const paid = isPaid(user)
 
+  const linkClass = (active: boolean) =>
+    `flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-150 ${
+      active ? 'bg-accent-teal/12 text-accent-teal' : 'text-muted hover:text-body hover:bg-hover'
+    }`
+
   return (
-    <nav className="flex flex-col items-center py-3 pl-2.5 pr-1.5 flex-shrink-0">
-      <div className="flex flex-col items-center gap-1.5 bg-panel/80 border border-border-base rounded-2xl py-3 px-1.5 h-full">
-        {NAV_ITEMS.filter((i) => !i.paidOnly || paid).map(({ icon, tooltip, href }) => {
-          const active = pathname === href
-          return (
-            <Link
-              key={href}
-              href={href}
-              data-tooltip={tooltip}
-              aria-label={tooltip}
-              className={`relative w-9 h-9 rounded-xl flex items-center justify-center text-sm transition-all duration-200
-                ${active
-                  ? 'bg-accent-teal/15 text-accent-teal'
-                  : 'text-muted hover:bg-hover hover:text-label'
-                }`}
-            >
-              {active && (
-                <span className="absolute -left-[9px] top-1/2 -translate-y-1/2 w-[3px] h-4 rounded-full bg-accent-teal" />
-              )}
-              {icon}
-            </Link>
-          )
-        })}
+    <nav className="w-[188px] flex-shrink-0 bg-panel/70 border-r border-border-base flex flex-col px-3 py-4">
+      {/* Brand */}
+      <Link href="/" className="flex items-center gap-2.5 px-2 pb-5">
+        <ZenithLogo size={26} />
+        <span className="font-mono text-[13px] font-extrabold tracking-[2.5px] text-bright">ZENITH</span>
+      </Link>
 
-        <div className="w-6 h-px bg-border-base my-1" />
-
-        <button
-          data-tooltip="AI Analyst"
-          aria-label="Open AI Analyst panel"
-          onClick={onAIOpen}
-          className="w-9 h-9 rounded-xl flex items-center justify-center text-sm text-muted hover:bg-accent-teal/10 hover:text-accent-teal transition-all duration-200"
-        >
-          ⬡
-        </button>
-
-        <div className="mt-auto">
-          <Link
-            href="/settings"
-            data-tooltip="Settings"
-            aria-label="Settings"
-            className={`w-9 h-9 rounded-xl flex items-center justify-center text-xs transition-all duration-200
-              ${pathname === '/settings'
-                ? 'bg-accent-teal/15 text-accent-teal'
-                : 'text-muted hover:bg-hover hover:text-label'
-              }`}
-          >
-            ⚙
+      {/* Primary nav */}
+      <div className="flex flex-col gap-1">
+        {NAV.filter((i) => !i.paidOnly || paid).map((item) => (
+          <Link key={item.href} href={item.href} className={linkClass(pathname === item.href)}>
+            <Icon d={item.d} />
+            {item.label}
           </Link>
-        </div>
+        ))}
+      </div>
+
+      {/* Bottom group */}
+      <div className="mt-auto flex flex-col gap-1 pt-3 border-t border-border-base">
+        <button onClick={onAIOpen} className={`${linkClass(false)} w-full text-left`}>
+          <Icon d="M12 3a7 7 0 0 1 7 7c0 2.5-1.5 4.5-3 6l-1 5H9l-1-5c-1.5-1.5-3-3.5-3-6a7 7 0 0 1 7-7z" />
+          AI Analyst
+        </button>
+        <Link href="/settings" className={linkClass(pathname === '/settings')}>
+          <Icon d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" />
+          Settings
+        </Link>
       </div>
     </nav>
   )
