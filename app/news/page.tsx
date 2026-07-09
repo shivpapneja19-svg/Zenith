@@ -1,141 +1,148 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { motion } from 'framer-motion'
 import { fetchNews } from '@/app/lib/api'
 import NewsPanel, { type NewsItem } from '@/components/NewsPanel'
+import StockLogo from '@/components/StockLogo'
 
-const IMPACT_STYLES: Record<string, { label: string; color: string; dot: string }> = {
-  high:   { label: 'High Impact', color: 'text-amber-400',   dot: 'bg-amber-400'   },
-  medium: { label: 'Medium',      color: 'text-accent-blue', dot: 'bg-accent-blue' },
-  low:    { label: 'Low',         color: 'text-subtle',      dot: 'bg-subtle'      },
+type Filter = 'for-you' | 'all' | 'high'
+
+const IMPACT_META: Record<string, { label: string; cls: string }> = {
+  high:   { label: 'High impact', cls: 'text-loss bg-loss/10 border-loss/25' },
+  medium: { label: 'Medium',      cls: 'text-muted bg-hover border-border-base' },
+  low:    { label: 'Low',         cls: 'text-subtle bg-hover border-border-base' },
 }
 
-const VECTOR_STYLES: Record<string, { label: string; color: string; bg: string; border: string }> = {
-  'hawkish':  { label: 'HAWKISH',  color: 'text-loss', bg: 'bg-loss/10', border: 'border-loss/25'       },
-  'dovish':   { label: 'DOVISH',   color: 'text-gain', bg: 'bg-gain/10', border: 'border-gain/25'       },
-  'risk-on':  { label: 'RISK-ON',  color: 'text-gain', bg: 'bg-gain/10', border: 'border-gain/25'       },
-  'risk-off': { label: 'RISK-OFF', color: 'text-loss', bg: 'bg-loss/10', border: 'border-loss/25'       },
-  'neutral':  { label: 'NEUTRAL',  color: 'text-muted', bg: 'bg-hover',  border: 'border-border-base'   },
-}
-
-const IMPACT_FILTERS  = ['all', 'high', 'medium', 'low'] as const
-const VECTOR_FILTERS  = ['all', 'risk-on', 'risk-off', 'hawkish', 'dovish', 'neutral'] as const
+const EASE = [0.22, 1, 0.36, 1] as const
 
 export default function NewsPage() {
-  const [news,         setNews]        = useState<NewsItem[]>([])
-  const [impactFilter, setImpact]      = useState<string>('all')
-  const [vectorFilter, setVector]      = useState<string>('all')
-  const [selectedNews, setSelectedNews] = useState<NewsItem | null>(null)
+  const [news, setNews] = useState<NewsItem[]>([])
+  const [filter, setFilter] = useState<Filter>('for-you')
+  const [selected, setSelected] = useState<NewsItem | null>(null)
 
   useEffect(() => {
     fetchNews().then(setNews).catch(console.error)
-    const interval = setInterval(() => fetchNews().then(setNews).catch(console.error), 60_000)
-    return () => clearInterval(interval)
+    const t = setInterval(() => fetchNews().then(setNews).catch(console.error), 60_000)
+    return () => clearInterval(t)
   }, [])
 
-  const filtered = news.filter((item) => {
-    if (impactFilter !== 'all' && item.impact !== impactFilter) return false
-    if (vectorFilter !== 'all' && item.macroVector !== vectorFilter) return false
+  const visible = news.filter((n) => {
+    if (filter === 'for-you') return n.relevant
+    if (filter === 'high') return n.impact === 'high'
     return true
   })
 
+  const featured = visible.find((n) => n.impact === 'high') ?? visible[0]
+  const rest = visible.filter((n) => n !== featured)
+
+  const FILTERS: { key: Filter; label: string }[] = [
+    { key: 'for-you', label: 'For you' },
+    { key: 'all', label: 'All markets' },
+    { key: 'high', label: 'High impact' },
+  ]
+
   return (
-    <div className="p-[18px] flex flex-col gap-3.5 h-full">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+    <div className="overflow-y-auto h-full">
+      <div className="max-w-3xl mx-auto px-6 sm:px-8 py-10 flex flex-col gap-6">
         <div>
-          <h1 className="text-bright text-[13px] font-bold tracking-wide">Macro Intelligence Feed</h1>
-          <p className="text-muted text-[10px] font-sans mt-0.5">{news.length} items · auto-refreshes every 60s</p>
+          <h1 className="text-bright text-[18px] font-semibold">News</h1>
+          <p className="text-muted text-[12px] mt-1">Ranked by how much it moves the stocks you own and watch.</p>
         </div>
-        <div className="flex items-center gap-1.5">
-          <span className="w-1.5 h-1.5 rounded-full bg-gain animate-pulse" />
-          <span className="text-gain text-[9px] font-semibold tracking-widest">LIVE</span>
-        </div>
-      </div>
 
-      {/* Filters */}
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <span className="text-subtle text-[8px] uppercase tracking-[1px] w-14 flex-shrink-0">Impact</span>
-          <div className="flex gap-1 flex-wrap">
-            {IMPACT_FILTERS.map((f) => (
-              <button key={f} onClick={() => setImpact(f)}
-                className={`px-2.5 py-1 rounded-md text-[8px] font-semibold uppercase tracking-wide transition-colors border
-                  ${impactFilter === f
-                    ? 'bg-accent-blue/10 border-accent-blue/40 text-accent-blue'
-                    : 'bg-card border-border-base text-muted hover:text-label hover:border-border-hover'
-                  }`}>
-                {f}
-              </button>
-            ))}
-          </div>
+        {/* Filter pills */}
+        <div className="flex gap-2">
+          {FILTERS.map((f) => (
+            <button
+              key={f.key}
+              onClick={() => setFilter(f.key)}
+              className={`text-[12px] font-medium rounded-lg px-3.5 py-1.5 transition-colors border ${
+                filter === f.key
+                  ? 'bg-accent-teal text-page border-accent-teal'
+                  : 'text-label bg-card border-border-base hover:border-border-hover'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
         </div>
-        <div className="flex items-center gap-2">
-          <span className="text-subtle text-[8px] uppercase tracking-[1px] w-14 flex-shrink-0">Vector</span>
-          <div className="flex gap-1 flex-wrap">
-            {VECTOR_FILTERS.map((f) => (
-              <button key={f} onClick={() => setVector(f)}
-                className={`px-2.5 py-1 rounded-md text-[8px] font-semibold uppercase tracking-wide transition-colors border
-                  ${vectorFilter === f
-                    ? 'bg-accent-blue/10 border-accent-blue/40 text-accent-blue'
-                    : 'bg-card border-border-base text-muted hover:text-label hover:border-border-hover'
-                  }`}>
-                {f}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
 
-      {/* Feed */}
-      <div className="bg-card border border-border-base rounded-xl overflow-hidden flex flex-col flex-1 min-h-0">
-        <div className="px-4 py-2.5 border-b border-border-base flex items-center justify-between flex-shrink-0">
-          <span className="text-label text-[9px] font-semibold uppercase tracking-[1.5px]">
-            {filtered.length} {filtered.length === 1 ? 'item' : 'items'}
-          </span>
-        </div>
-        <div className="overflow-y-auto flex-1">
-          {filtered.length === 0 ? (
-            <div className="flex items-center justify-center h-full text-muted text-[10px] font-sans">
-              No items match your filters
-            </div>
-          ) : (
-            filtered.map((item) => {
-              const impact = IMPACT_STYLES[item.impact]  ?? IMPACT_STYLES.low
-              const vector = VECTOR_STYLES[item.macroVector] ?? VECTOR_STYLES.neutral
-              return (
-                <div key={item.id}
-                  onClick={() => setSelectedNews(item)}
-                  className="px-4 py-4 border-b border-hover last:border-0 hover:bg-hover transition-colors cursor-pointer group">
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${impact.dot}`} />
-                    <span className={`text-[8px] font-bold uppercase tracking-[1px] ${impact.color}`}>{impact.label}</span>
-                    <span className={`text-[7px] font-bold uppercase tracking-wide border rounded px-1.5 py-0.5 ${vector.color} ${vector.bg} ${vector.border}`}>
-                      {vector.label}
+        {visible.length === 0 ? (
+          <p className="text-subtle text-[12px] py-8 text-center">
+            {filter === 'for-you' ? 'No news yet about stocks you follow. Add some on the Markets tab.' : 'No stories right now.'}
+          </p>
+        ) : (
+          <>
+            {/* Featured story */}
+            {featured && (
+              <motion.button
+                initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }}
+                onClick={() => setSelected(featured)}
+                className="text-left border rounded-2xl p-5 sm:p-6 transition-colors hover:border-border-hover"
+                style={{ borderColor: featured.relevant ? 'color-mix(in srgb, var(--color-accent-teal) 30%, transparent)' : 'var(--color-border-base)', background: '#0b0d0c' }}
+              >
+                <div className="flex items-center gap-2 mb-3 flex-wrap">
+                  <span className={`text-[9px] font-semibold border rounded-md px-1.5 py-0.5 ${IMPACT_META[featured.impact]?.cls ?? IMPACT_META.low.cls}`}>
+                    {IMPACT_META[featured.impact]?.label ?? 'News'}
+                  </span>
+                  {featured.relevant && (
+                    <span className="text-[9px] font-semibold text-accent-teal bg-accent-teal/10 border border-accent-teal/25 rounded-md px-1.5 py-0.5">
+                      AFFECTS YOUR STOCKS
                     </span>
-                    <span className="text-subtle text-[8px] font-mono ml-auto opacity-0 group-hover:opacity-100 transition-opacity">analysis →</span>
-                    <span className="text-subtle text-[8px] font-mono">{item.ticker}</span>
-                  </div>
-                  <p className="text-body text-[11px] leading-[1.5] font-sans">{item.headline}</p>
-                  <div className="flex items-center gap-3 mt-2">
-                    <span className="text-subtle text-[8px] font-sans">{item.source} · {item.ago}</span>
-                    {item.affectedTickers.length > 0 && (
-                      <div className="flex items-center gap-1">
-                        <span className="text-subtle text-[7px]">affects</span>
-                        {item.affectedTickers.map((t) => (
-                          <span key={t} className="text-accent-blue text-[8px] font-mono bg-accent-blue/5 border border-accent-blue/20 rounded px-1">{t}</span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  )}
                 </div>
-              )
-            })
-          )}
-        </div>
+                <div className="text-bright text-[17px] font-semibold leading-snug">{featured.headline}</div>
+                <div className="flex items-center gap-2 mt-4 flex-wrap">
+                  <span className="text-muted text-[11px]">{featured.source} · {featured.ago}</span>
+                  {featured.affectedTickers.length > 0 && (
+                    <span className="ml-auto flex items-center gap-1.5">
+                      {featured.affectedTickers.slice(0, 4).map((t) => (
+                        <span key={t} className="flex items-center gap-1 text-[10px] font-mono text-gain bg-gain/10 rounded px-1.5 py-0.5">
+                          <StockLogo ticker={t} size={12} />{t}
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                </div>
+              </motion.button>
+            )}
+
+            {/* Feed */}
+            <div className="flex flex-col">
+              {rest.map((item, i) => (
+                <motion.button
+                  key={item.id ?? item.headline}
+                  initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: Math.min(i * 0.03, 0.3), duration: 0.3, ease: EASE }}
+                  onClick={() => setSelected(item)}
+                  className="group flex gap-3.5 py-4 border-b border-border-base/60 last:border-0 text-left hover:bg-hover/30 -mx-2 px-2 rounded-lg transition-colors"
+                >
+                  <div className="flex-shrink-0 pt-0.5">
+                    <StockLogo ticker={item.ticker} size={30} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className={`text-[8px] font-semibold border rounded px-1.5 py-0.5 ${IMPACT_META[item.impact]?.cls ?? IMPACT_META.low.cls}`}>
+                        {IMPACT_META[item.impact]?.label?.toUpperCase() ?? 'NEWS'}
+                      </span>
+                      <span className="text-muted text-[10px] font-mono">{item.ticker}</span>
+                      {item.relevant && <span className="text-accent-teal text-[8px] font-semibold">· YOURS</span>}
+                    </div>
+                    <div className="text-body text-[14px] leading-snug group-hover:text-bright transition-colors">{item.headline}</div>
+                    <div className="text-muted text-[11px] mt-1.5">{item.source} · {item.ago}</div>
+                  </div>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                    className="text-subtle opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0 self-center">
+                    <path d="M9 6l6 6-6 6" />
+                  </svg>
+                </motion.button>
+              ))}
+            </div>
+          </>
+        )}
       </div>
 
-      <NewsPanel item={selectedNews} onClose={() => setSelectedNews(null)} />
+      <NewsPanel item={selected} onClose={() => setSelected(null)} />
     </div>
   )
 }
