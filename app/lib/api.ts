@@ -196,3 +196,17 @@ export async function fetchTrend(period = '1mo'): Promise<PortfolioTrend> {
   if (!res.ok) throw new Error('Failed to fetch trend')
   return res.json()
 }
+
+export type TrendingStock = {
+  symbol: string
+  name: string
+  price: number
+  change_pct: number
+  spark: number[]
+}
+
+export async function fetchTrending(count = 6): Promise<TrendingStock[]> {
+  const res = await authFetch(`${BASE}/market/trending?count=${count}`, { cache: 'no-store' })
+  if (!res.ok) return []
+  return res.json()
+}

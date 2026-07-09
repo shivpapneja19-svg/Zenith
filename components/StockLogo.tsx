@@ -105,6 +105,12 @@ export default function StockLogo({ ticker, size = 22, className = '' }: Props) 
       height={size}
       loading="lazy"
       onError={() => setSrcIdx((i) => i + 1)}
+      onLoad={(e) => {
+        // Some CDNs return a 200 with an empty/1px placeholder for tickers
+        // they don't have — treat that as a miss and fall to the next source.
+        const img = e.currentTarget
+        if (img.naturalWidth <= 2 || img.naturalHeight <= 2) setSrcIdx((i) => i + 1)
+      }}
       className={`rounded-full bg-white/95 object-contain flex-shrink-0 ${className}`}
       style={{ width: size, height: size }}
     />

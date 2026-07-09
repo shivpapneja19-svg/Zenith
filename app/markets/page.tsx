@@ -2,62 +2,50 @@
 
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { fetchCrossAssets } from '@/app/lib/api'
+import { fetchTrending, fetchWatchlist, addToWatchlist, removeFromWatchlist, type TrendingStock, type WatchlistQuote } from '@/app/lib/api'
 import ChartPanel, { type AssetInfo } from '@/components/ChartPanel'
-import WatchlistCard from '@/components/WatchlistCard'
+import TickerSearch from '@/components/TickerSearch'
+import CompareChart from '@/components/CompareChart'
 import StockLogo from '@/components/StockLogo'
-
-type CrossAsset = {
-  ticker: string
-  label: string
-  category: string
-  price: number
-  day_change_pct: number
-  week_change_pct: number
-  signal: 'risk-on' | 'risk-off' | 'neutral'
-}
-
-// Friendly names for the market snapshot — plain English, no jargon
-const SNAPSHOT: { ticker: string; name: string }[] = [
-  { ticker: 'SPY', name: 'S&P 500' },
-  { ticker: 'QQQ', name: 'Nasdaq 100' },
-  { ticker: 'DIA', name: 'Dow Jones' },
-  { ticker: 'BTC-USD', name: 'Bitcoin' },
-]
-
-// VIX → plain-English market mood
-function moodFromVix(vix: number | null): { label: string; detail: string; color: string } {
-  if (vix == null) return { label: 'Unknown', detail: '', color: 'text-muted' }
-  if (vix < 15) return { label: 'Calm', detail: 'Low volatility — markets are steady.', color: 'text-gain' }
-  if (vix < 20) return { label: 'Cautious', detail: 'Some nerves, but nothing unusual.', color: 'text-amber-400' }
-  if (vix < 30) return { label: 'Tense', detail: 'Elevated volatility — expect bigger swings.', color: 'text-loss' }
-  return { label: 'Fearful', detail: 'High fear — markets are volatile.', color: 'text-loss' }
-}
+import Sparkline from '@/components/Sparkline'
 
 const EASE = [0.22, 1, 0.36, 1] as const
 
 export default function MarketsPage() {
-  const [assets, setAssets] = useState<CrossAsset[]>([])
+  const [trending, setTrending] = useState<TrendingStock[]>([])
+  const [watchlist, setWatchlist] = useState<WatchlistQuote[]>([])
+  const [compare, setCompare] = useState<string[]>([])
   const [selected, setSelected] = useState<AssetInfo | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const loadWatchlist = () => fetchWatchlist().then(setWatchlist).catch(() => {})
 
   useEffect(() => {
-    fetchCrossAssets().then(setAssets).catch(console.error)
+    fetchTrending(8).then(setTrending).catch(() => {})
+    loadWatchlist()
+    const t = setInterval(loadWatchlist, 60_000)
+    return () => clearInterval(t)
   }, [])
 
-  const byTicker = (t: string) => assets.find((a) => a.ticker === t)
-  const vix = assets.find((a) => a.ticker === '^VIX')
-  const mood = moodFromVix(vix?.price ?? null)
+  const openChart = (ticker: string, label: string, price: number, dc: number) =>
+    setSelected({ ticker, label, category: 'equity', price, day_change_pct: dc, week_change_pct: 0, signal: dc >= 0 ? 'risk-on' : 'risk-off' })
 
-  const openChart = (a: CrossAsset, name: string) =>
-    setSelected({
-      ticker: a.ticker,
-      label: name,
-      category: a.category,
-      price: a.price,
-      day_change_pct: a.day_change_pct,
-      week_change_pct: a.week_change_pct,
-      signal: a.signal,
-    })
+  const addStock = async (symbol: string) => {
+    setError(null)
+    try {
+      const q = await addToWatchlist(symbol)
+      setWatchlist((prev) => [...prev, q])
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not add')
+    }
+  }
+  const removeStock = async (t: string) => {
+    await removeFromWatchlist(t)
+    setWatchlist((prev) => prev.filter((i) => i.ticker !== t))
+    setCompare((prev) => prev.filter((c) => c !== t))
+  }
+  const toggleCompare = (t: string) =>
+    setCompare((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t].slice(-5)))
 
   return (
     <div className="overflow-y-auto h-full">
@@ -65,55 +53,107 @@ export default function MarketsPage() {
         {/* Header */}
         <div>
           <h1 className="text-bright text-[18px] font-semibold">Markets</h1>
-          <p className="text-muted text-[12px] mt-1">A calm read on the market and the stocks you follow.</p>
+          <p className="text-muted text-[12px] mt-1">Trending stocks, your watchlist, and side-by-side compare.</p>
         </div>
 
-        {/* Market mood */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: EASE }}
-          className="flex items-baseline gap-3"
-        >
-          <span className="text-label text-[12px]">Market mood today:</span>
-          <span className={`text-[18px] font-semibold ${mood.color}`}>{mood.label}</span>
-          <span className="text-muted text-[12px]">{mood.detail}</span>
-        </motion.div>
-
-        {/* Snapshot grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {SNAPSHOT.map((s, i) => {
-            const a = byTicker(s.ticker)
-            const up = (a?.day_change_pct ?? 0) >= 0
-            return (
-              <motion.button
-                key={s.ticker}
-                initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.05, duration: 0.4, ease: EASE }}
-                onClick={() => a && openChart(a, s.name)}
-                className="bg-card border border-border-base rounded-2xl p-4 text-left hover:border-border-hover transition-colors"
-              >
-                <div className="flex items-center gap-2 mb-3">
-                  <StockLogo ticker={s.ticker} size={20} />
-                  <span className="text-muted text-[11px]">{s.name}</span>
-                </div>
-                <div className="text-bright text-[16px] font-mono font-semibold tabular-nums">
-                  {a ? a.price.toLocaleString(undefined, { maximumFractionDigits: a.price < 100 ? 2 : 0 }) : '—'}
-                </div>
-                <div className={`text-[11px] font-medium tabular-nums mt-0.5 ${up ? 'text-gain' : 'text-loss'}`}>
-                  {a ? `${up ? '+' : ''}${a.day_change_pct.toFixed(2)}%` : ''}
-                </div>
-              </motion.button>
-            )
-          })}
+        {/* Trending */}
+        <div>
+          <div className="flex items-center gap-2.5 mb-3">
+            <span className="text-label text-[12px]">Trending today</span>
+            <span className="text-accent-teal text-[10px] bg-accent-teal/10 border border-accent-teal/25 rounded-md px-2 py-0.5">Most active</span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {trending.length === 0
+              ? Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="bg-card border border-border-base rounded-2xl h-[118px] animate-pulse" />
+                ))
+              : trending.slice(0, 8).map((s, i) => {
+                  const up = s.change_pct >= 0
+                  return (
+                    <motion.button
+                      key={s.symbol}
+                      initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: i * 0.04, duration: 0.35, ease: EASE }}
+                      onClick={() => openChart(s.symbol, s.name, s.price, s.change_pct)}
+                      className="bg-card border border-border-base rounded-2xl p-3.5 text-left hover:border-border-hover transition-colors"
+                    >
+                      <div className="flex items-center gap-2 mb-2.5">
+                        <StockLogo ticker={s.symbol} size={22} />
+                        <span className="text-bright text-[12px] font-semibold font-mono truncate">{s.symbol}</span>
+                      </div>
+                      <Sparkline data={s.spark} color={up ? 'var(--color-gain)' : 'var(--color-loss)'} width={140} height={26} />
+                      <div className="text-body text-[13px] font-mono tabular-nums mt-2">${s.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                      <div className={`text-[11px] font-medium tabular-nums ${up ? 'text-gain' : 'text-loss'}`}>{up ? '+' : ''}{s.change_pct.toFixed(2)}%</div>
+                    </motion.button>
+                  )
+                })}
+          </div>
         </div>
 
-        {/* Your watchlist */}
-        <WatchlistCard onSelect={(q) =>
-          setSelected({
-            ticker: q.ticker, label: q.ticker, category: 'equity',
-            price: q.price ?? 0, day_change_pct: q.day_change_pct ?? 0, week_change_pct: 0,
-            signal: (q.day_change_pct ?? 0) >= 0 ? 'risk-on' : 'risk-off',
-          })
-        } />
+        {/* Search */}
+        <div>
+          <TickerSearch onSelect={addStock} placeholder="Search any stock or ETF to follow or compare…" />
+          {error && <p className="text-loss text-[10px] mt-1.5">{error}</p>}
+        </div>
+
+        {/* Watchlist w/ compare */}
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-label text-[12px]">Your watchlist</span>
+            <span className="text-muted text-[11px]">
+              {compare.length >= 2 ? `Comparing ${compare.length}` : 'Select 2+ to compare'}
+            </span>
+          </div>
+
+          {watchlist.length === 0 ? (
+            <p className="text-subtle text-[11px] py-4">Search above to start following stocks.</p>
+          ) : (
+            <div className="flex flex-col">
+              {watchlist.map((item, i) => {
+                const checked = compare.includes(item.ticker)
+                const up = (item.day_change_pct ?? 0) >= 0
+                return (
+                  <motion.div
+                    key={item.ticker}
+                    initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.03, duration: 0.3, ease: EASE }}
+                    className="group flex items-center gap-3 py-3 border-b border-border-base/60 last:border-0"
+                  >
+                    <button
+                      onClick={() => toggleCompare(item.ticker)}
+                      aria-label={`Compare ${item.ticker}`}
+                      className={`w-[18px] h-[18px] rounded-md border flex items-center justify-center transition-colors flex-shrink-0 ${
+                        checked ? 'bg-accent-teal border-accent-teal' : 'border-border-hover hover:border-accent-teal/60'
+                      }`}
+                    >
+                      {checked && (
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#000" strokeWidth="3"><path d="M5 13l4 4L19 7" /></svg>
+                      )}
+                    </button>
+                    <button onClick={() => openChart(item.ticker, item.ticker, item.price ?? 0, item.day_change_pct ?? 0)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
+                      <StockLogo ticker={item.ticker} size={26} />
+                      <span className="text-bright text-[13px] font-semibold font-mono">{item.ticker}</span>
+                      <span className="ml-auto text-body text-[13px] font-mono tabular-nums">
+                        {item.price != null ? `$${item.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}
+                      </span>
+                      <span className={`text-[12px] font-medium tabular-nums w-16 text-right ${up ? 'text-gain' : 'text-loss'}`}>
+                        {item.day_change_pct != null ? `${up ? '+' : ''}${item.day_change_pct.toFixed(2)}%` : ''}
+                      </span>
+                    </button>
+                    <button
+                      onClick={() => removeStock(item.ticker)}
+                      aria-label={`Unfollow ${item.ticker}`}
+                      className="text-subtle hover:text-loss text-[13px] opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+                    >×</button>
+                  </motion.div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Compare chart */}
+        {compare.length >= 2 && <CompareChart tickers={compare} />}
       </div>
 
       <ChartPanel asset={selected} onClose={() => setSelected(null)} />

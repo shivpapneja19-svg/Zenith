@@ -429,3 +429,51 @@ async def search_symbols(q: str):
         if len(out) >= 8:
             break
     return out
+
+
+# ─── Trending / most-active stocks ────────────────────────────────────────────
+
+class TrendingStock(_BaseModel):
+    symbol: str
+    name: str
+    price: float
+    change_pct: float
+    spark: list[float] = []
+
+
+@router.get("/market/trending", response_model=list[TrendingStock])
+async def trending_stocks(count: int = 6):
+    """Most-active US stocks with a mini sparkline for each."""
+    try:
+        async with _httpx.AsyncClient(timeout=8.0) as client:
+            resp = await client.get(
+                "https://query1.finance.yahoo.com/v1/finance/screener/predefined/saved",
+                params={"scrIds": "most_actives", "count": max(count, 6)},
+                headers={"User-Agent": "Mozilla/5.0"},
+            )
+        quotes = resp.json()["finance"]["result"][0]["quotes"]
+    except Exception:
+        return []
+
+    picks = quotes[:count]
+    loop = asyncio.get_event_loop()
+
+    async def _spark(sym: str) -> list[float]:
+        try:
+            pts = await loop.run_in_executor(None, _fetch_chart_sync, sym, "5d", "15m")
+            return [round(p.c, 2) for p in pts][-40:]
+        except Exception:
+            return []
+
+    sparks = await asyncio.gather(*[_spark(q.get("symbol", "")) for q in picks])
+
+    out = []
+    for q, spark in zip(picks, sparks):
+        out.append(TrendingStock(
+            symbol=q.get("symbol", ""),
+            name=q.get("shortName") or q.get("longName") or q.get("symbol", ""),
+            price=round(q.get("regularMarketPrice", 0) or 0, 2),
+            change_pct=round(q.get("regularMarketChangePercent", 0) or 0, 2),
+            spark=spark,
+        ))
+    return out
