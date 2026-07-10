@@ -36,6 +36,28 @@ const SUGGESTIONS: Record<AgentId, string[]> = {
 const DRIP_INTERVAL_MS = 38
 const DRIP_CHARS_PER_TICK = 1
 
+/** Markdown-lite: **bold** spans inside a line. */
+function renderInline(line: string) {
+  const parts = line.split(/\*\*(.+?)\*\*/g)
+  return parts.map((p, i) =>
+    i % 2 === 1 ? <strong key={i} className="text-bright font-semibold">{p}</strong> : p
+  )
+}
+
+/** Render agent prose: ## headings, **bold**, paragraph gaps. */
+function Prose({ text }: { text: string }) {
+  return (
+    <div className="text-body text-[11px] leading-[1.75] font-sans m-0">
+      {text.split('\n').map((line, li) => {
+        const h = line.match(/^#{1,4}\s+(.*)/)
+        if (h) return <div key={li} className="text-bright text-[11px] font-bold mt-2.5 mb-0.5">{h[1]}</div>
+        if (line.trim() === '') return <div key={li} className="h-2" />
+        return <div key={li} className="whitespace-pre-wrap">{renderInline(line)}</div>
+      })}
+    </div>
+  )
+}
+
 export default function AIPanel({ open, onClose }: Props) {
   const [activeAgent, setActiveAgent] = useState<AgentId>('analyst')
   const [input, setInput] = useState('')
@@ -81,6 +103,25 @@ export default function AIPanel({ open, onClose }: Props) {
       clearInterval(dripIntervalRef.current)
       dripIntervalRef.current = null
     }
+  }
+
+  /** Red stop button: abort the fetch, flush queued text, finalize the message. */
+  function stopStreaming() {
+    abortRef.current?.abort()
+    genRef.current++ // supersede the stream loop so late chunks are dropped
+    stopDrip()
+    const leftover = queueRef.current
+    queueRef.current = ''
+    fetchDoneRef.current = true
+    setHistories((prev) => {
+      const hist = [...prev[dripAgentRef.current]]
+      const last = hist[hist.length - 1]
+      if (last?.role === 'assistant') {
+        hist[hist.length - 1] = { ...last, content: last.content + leftover, streaming: false }
+      }
+      return { ...prev, [dripAgentRef.current]: hist }
+    })
+    setIsStreaming(false)
   }
 
   function startDrip(agent: AgentId) {
@@ -133,8 +174,10 @@ export default function AIPanel({ open, onClose }: Props) {
     }))
     setIsStreaming(true)
     startDrip(agent)
+    const ac = new AbortController()
+    abortRef.current = ac
     try {
-      for await (const chunk of streamBriefing()) {
+      for await (const chunk of streamBriefing(ac.signal)) {
         if (genRef.current !== gen) return // superseded by a newer stream
         queueRef.current += chunk
       }
@@ -170,10 +213,13 @@ export default function AIPanel({ open, onClose }: Props) {
     setIsStreaming(true)
     startDrip(agent)
 
+    const ac = new AbortController()
+    abortRef.current = ac
     try {
       for await (const chunk of streamChat(
         agent,
         updatedHistory.map(({ role, content }) => ({ role, content })),
+        ac.signal,
       )) {
         if (genRef.current !== gen) return // superseded
         queueRef.current += chunk
@@ -312,9 +358,7 @@ export default function AIPanel({ open, onClose }: Props) {
                             Drawing chart…
                           </div>
                         ) : (
-                          <p key={si} className="text-body text-[11px] leading-[1.75] font-sans whitespace-pre-wrap m-0">
-                            {seg.text}
-                          </p>
+                          <Prose key={si} text={seg.text} />
                         )
                       )}
                       {msg.streaming && (
@@ -356,7 +400,7 @@ export default function AIPanel({ open, onClose }: Props) {
             className="flex-1 bg-card border border-border-base rounded-lg px-3 py-2 text-bright text-[11px] font-sans outline-none focus:border-accent-blue placeholder:text-subtle transition-colors disabled:opacity-50"
           />
           <button
-            onClick={() => isStreaming ? abortRef.current?.abort() : sendMessage(input)}
+            onClick={() => isStreaming ? stopStreaming() : sendMessage(input)}
             aria-label={isStreaming ? 'Stop' : 'Send'}
             className={`w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs transition-colors
               ${isStreaming ? 'bg-loss/80 hover:bg-loss' : 'bg-accent-blue hover:bg-accent-blue/80'}`}>

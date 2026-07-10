@@ -115,18 +115,26 @@ async def stream_agent_response(
     system += """
 
 ---
-Charts: when numbers would be clearer as a visual (allocations, comparisons, scenarios, breakdowns), embed a chart using a fenced block EXACTLY like this:
+Visuals: whenever your answer contains numbers, comparisons, scenarios, scores, or trends, SHOW them — embed a visual using a fenced block EXACTLY like this:
 
 ```chart
 {"type": "bar", "title": "Position sizes", "labels": ["NVDA", "AAPL", "TSLA"], "values": [48231, 32804, 21460], "format": "usd"}
 ```
 
+Five visual types — pick the one that fits:
+- "bar": comparisons and breakdowns. labels + values (2-8).
+- "donut": parts of a whole (allocations, exposure). labels + values (2-8).
+- "line": a trend or path over ordered points (price path, scenario curve, projection). labels + values (2-12), labels are the x-axis points in order.
+  {"type": "line", "title": "NVDA path to fair value", "labels": ["Now", "Q3", "Q4", "Q1", "Q2"], "values": [202, 214, 221, 236, 250], "format": "usd"}
+- "gauge": one score on a scale (valuation richness, probability, conviction, risk level). value + max + short label.
+  {"type": "gauge", "title": "Valuation vs history", "value": 78, "max": 100, "label": "Trading richer than 78% of its 5-year range"}
+- "table": side-by-side comparison (comps, bull/base/bear, before/after). columns (2-5) + rows (1-10) of strings.
+  {"type": "table", "title": "Bull vs bear", "columns": ["Case", "Target", "Upside"], "rows": [["Bull", "$280", "+38%"], ["Base", "$225", "+11%"], ["Bear", "$160", "-21%"]]}
+
 Rules:
-- "type" is "bar" (comparisons, breakdowns) or "donut" (parts of a whole).
-- "format" is "usd", "percent", or "number".
-- 2 to 8 data points. Values are plain numbers, no strings.
-- Place the block on its own lines between paragraphs. Valid JSON only, one line.
-- Use at most 2 charts per reply, and only when they genuinely help. Keep the surrounding prose tight — the chart carries the numbers, the text carries the reasoning.
+- "format" is "usd", "percent", or "number". Values are plain numbers, no strings (table cells are strings).
+- Place each block on its own lines between paragraphs. Valid JSON only, one line.
+- Most substantive replies deserve 1-2 visuals; use up to 3 when comparing scenarios. Skip them only for purely conceptual questions. Keep the surrounding prose tight — the visual carries the numbers, the text carries the reasoning.
 - Write in clean, complete sentences and always finish your final sentence."""
 
     async with get_client().messages.stream(

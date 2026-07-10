@@ -3,11 +3,19 @@
 import { motion, useReducedMotion } from 'framer-motion'
 
 export type AgentChartSpec = {
-  type: 'bar' | 'donut'
+  type: 'bar' | 'donut' | 'line' | 'gauge' | 'table'
   title?: string
-  labels: string[]
-  values: number[]
+  // bar | donut | line
+  labels?: string[]
+  values?: number[]
   format?: 'usd' | 'percent' | 'number'
+  // gauge (0..max score with a label, e.g. valuation)
+  value?: number
+  max?: number
+  label?: string
+  // table (comparison / t-chart)
+  columns?: string[]
+  rows?: string[][]
 }
 
 const COLORS = ['#2dd4bf', '#5ba7ff', '#f59e0b', '#a78bfa', '#f87171', '#34d399', '#fb923c', '#818cf8']
@@ -22,16 +30,36 @@ function fmt(v: number, format?: string): string {
 export function parseChartSpec(json: string): AgentChartSpec | null {
   try {
     const s = JSON.parse(json)
-    if (!s || !Array.isArray(s.labels) || !Array.isArray(s.values)) return null
-    if (s.labels.length !== s.values.length || s.labels.length < 2 || s.labels.length > 8) return null
-    if (!s.values.every((v: unknown) => typeof v === 'number' && isFinite(v as number))) return null
-    return {
-      type: s.type === 'donut' ? 'donut' : 'bar',
-      title: typeof s.title === 'string' ? s.title : undefined,
-      labels: s.labels.map(String),
-      values: s.values as number[],
-      format: ['usd', 'percent', 'number'].includes(s.format) ? s.format : 'number',
+    if (!s || typeof s !== 'object') return null
+    const title = typeof s.title === 'string' ? s.title : undefined
+    const format = ['usd', 'percent', 'number'].includes(s.format) ? s.format : 'number'
+
+    if (s.type === 'gauge') {
+      if (typeof s.value !== 'number' || !isFinite(s.value)) return null
+      const max = typeof s.max === 'number' && s.max > 0 ? s.max : 100
+      return { type: 'gauge', title, format, value: s.value, max,
+        label: typeof s.label === 'string' ? s.label : undefined }
     }
+
+    if (s.type === 'table') {
+      if (!Array.isArray(s.columns) || !Array.isArray(s.rows)) return null
+      const columns = s.columns.map(String).slice(0, 5)
+      if (columns.length < 2) return null
+      const rows = s.rows
+        .filter((r: unknown) => Array.isArray(r))
+        .slice(0, 10)
+        .map((r: unknown[]) => r.map(String).slice(0, columns.length))
+      if (rows.length < 1) return null
+      return { type: 'table', title, columns, rows }
+    }
+
+    // bar | donut | line share labels+values
+    if (!Array.isArray(s.labels) || !Array.isArray(s.values)) return null
+    if (s.labels.length !== s.values.length || s.labels.length < 2 || s.labels.length > 12) return null
+    if (!s.values.every((v: unknown) => typeof v === 'number' && isFinite(v as number))) return null
+    const type = s.type === 'donut' ? 'donut' : s.type === 'line' ? 'line' : 'bar'
+    if (type !== 'line' && s.labels.length > 8) return null
+    return { type, title, labels: s.labels.map(String), values: s.values as number[], format }
   } catch {
     return null
   }
@@ -43,10 +71,119 @@ export function parseChartSpec(json: string): AgentChartSpec | null {
  */
 export default function AgentChart({ spec }: { spec: AgentChartSpec }) {
   const reduced = useReducedMotion()
-  const maxAbs = Math.max(...spec.values.map(Math.abs), 1)
+  const values = spec.values ?? []
+  const labels = spec.labels ?? []
+  const maxAbs = Math.max(...values.map(Math.abs), 1)
+
+  // ── Gauge: single score on an arc (valuation, probability, conviction) ──
+  if (spec.type === 'gauge') {
+    const max = spec.max ?? 100
+    const frac = Math.min(Math.max(spec.value ?? 0, 0), max) / max
+    const R = 40, C = Math.PI * R // semicircle
+    const color = frac < 0.4 ? 'var(--color-gain)' : frac < 0.7 ? '#f59e0b' : 'var(--color-loss)'
+    return (
+      <div className="my-2.5 bg-panel border border-border-base rounded-xl p-3.5">
+        {spec.title && <div className="text-label text-[10px] font-semibold mb-2">{spec.title}</div>}
+        <div className="flex items-center gap-4">
+          <svg width="96" height="56" viewBox="0 0 96 56" className="flex-shrink-0">
+            <path d="M 8 52 A 40 40 0 0 1 88 52" fill="none" stroke="var(--color-border-base)" strokeWidth="8" strokeLinecap="round" />
+            <motion.path
+              d="M 8 52 A 40 40 0 0 1 88 52" fill="none" stroke={color} strokeWidth="8" strokeLinecap="round"
+              strokeDasharray={C}
+              initial={reduced ? { strokeDashoffset: C * (1 - frac) } : { strokeDashoffset: C }}
+              animate={{ strokeDashoffset: C * (1 - frac) }}
+              transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+            />
+            <text x="48" y="48" textAnchor="middle" className="font-mono" fontSize="15" fontWeight="700" fill="var(--color-text-bright, #fff)">
+              {fmt(spec.value ?? 0, spec.format)}
+            </text>
+          </svg>
+          {spec.label && <div className="text-body text-[10px] leading-relaxed">{spec.label}</div>}
+        </div>
+      </div>
+    )
+  }
+
+  // ── Table: side-by-side comparison (comps, scenarios, bull vs bear) ──
+  if (spec.type === 'table') {
+    return (
+      <div className="my-2.5 bg-panel border border-border-base rounded-xl p-3.5 overflow-x-auto">
+        {spec.title && <div className="text-label text-[10px] font-semibold mb-2.5">{spec.title}</div>}
+        <table className="w-full border-collapse">
+          <thead>
+            <tr>
+              {(spec.columns ?? []).map((c, i) => (
+                <th key={i} className={`text-subtle text-[8px] font-semibold uppercase tracking-[0.8px] pb-1.5 border-b border-border-base ${i === 0 ? 'text-left' : 'text-right'}`}>{c}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {(spec.rows ?? []).map((row, ri) => (
+              <motion.tr
+                key={ri}
+                initial={reduced ? undefined : { opacity: 0, x: -6 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.08 + ri * 0.06, duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+              >
+                {row.map((cell, ci) => (
+                  <td key={ci} className={`py-1.5 text-[10px] border-b border-border-base/40 last-row:border-0 ${
+                    ci === 0 ? 'text-body text-left pr-3' : 'text-bright font-mono tabular-nums text-right pl-3'
+                  }`}>{cell}</td>
+                ))}
+              </motion.tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )
+  }
+
+  // ── Line: trend over ordered points (price path, scenario curve) ──
+  if (spec.type === 'line') {
+    const W = 280, H = 72
+    const min = Math.min(...values), maxV = Math.max(...values)
+    const range = maxV - min || 1
+    const pts = values.map((v, i) => [
+      (i / (values.length - 1)) * W,
+      H - 8 - ((v - min) / range) * (H - 16),
+    ])
+    const path = pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
+    const up = values[values.length - 1] >= values[0]
+    const stroke = up ? 'var(--color-gain)' : 'var(--color-loss)'
+    return (
+      <div className="my-2.5 bg-panel border border-border-base rounded-xl p-3.5">
+        {spec.title && <div className="text-label text-[10px] font-semibold mb-2">{spec.title}</div>}
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full" style={{ height: H }}>
+          <defs>
+            <clipPath id={`line-reveal-${labels[0]}-${values.length}`}>
+              <motion.rect x="0" y="0" height={H}
+                initial={reduced ? { width: W } : { width: 0 }}
+                animate={{ width: W }}
+                transition={{ duration: 0.8, ease: 'easeOut' }} />
+            </clipPath>
+          </defs>
+          <g clipPath={`url(#line-reveal-${labels[0]}-${values.length})`}>
+            <path d={`${path} L${W},${H} L0,${H} Z`} fill={stroke} opacity="0.08" />
+            <path d={path} fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </g>
+          <motion.circle
+            cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r="3" fill={stroke}
+            initial={reduced ? undefined : { opacity: 0, scale: 0 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.75, duration: 0.25 }}
+          />
+        </svg>
+        <div className="flex justify-between mt-1.5">
+          <span className="text-subtle text-[9px]">{labels[0]}</span>
+          <span className="text-bright text-[10px] font-mono font-semibold">{fmt(values[values.length - 1], spec.format)}</span>
+          <span className="text-subtle text-[9px]">{labels[labels.length - 1]}</span>
+        </div>
+      </div>
+    )
+  }
 
   if (spec.type === 'donut') {
-    const total = spec.values.reduce((a, b) => a + Math.abs(b), 0) || 1
+    const total = values.reduce((a, b) => a + Math.abs(b), 0) || 1
     const R = 26
     const C = 2 * Math.PI * R
     let offset = 0
@@ -56,7 +193,7 @@ export default function AgentChart({ spec }: { spec: AgentChartSpec }) {
         <div className="flex items-center gap-4">
           <svg width="68" height="68" viewBox="0 0 68 68" className="flex-shrink-0 -rotate-90">
             <circle cx="34" cy="34" r={R} fill="none" stroke="var(--color-border-base)" strokeWidth="9" />
-            {spec.values.map((v, i) => {
+            {values.map((v, i) => {
               const dash = (Math.abs(v) / total) * C
               const segOffset = offset
               offset += dash
@@ -74,11 +211,11 @@ export default function AgentChart({ spec }: { spec: AgentChartSpec }) {
             })}
           </svg>
           <div className="flex flex-col gap-1.5 min-w-0 flex-1">
-            {spec.labels.map((label, i) => (
+            {labels.map((label, i) => (
               <div key={i} className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: COLORS[i % COLORS.length] }} />
                 <span className="text-body text-[10px] truncate flex-1">{label}</span>
-                <span className="text-bright text-[10px] font-mono font-semibold tabular-nums">{fmt(spec.values[i], spec.format)}</span>
+                <span className="text-bright text-[10px] font-mono font-semibold tabular-nums">{fmt(values[i], spec.format)}</span>
               </div>
             ))}
           </div>
@@ -92,8 +229,8 @@ export default function AgentChart({ spec }: { spec: AgentChartSpec }) {
     <div className="my-2.5 bg-panel border border-border-base rounded-xl p-3.5">
       {spec.title && <div className="text-label text-[10px] font-semibold mb-2.5">{spec.title}</div>}
       <div className="flex flex-col gap-2">
-        {spec.labels.map((label, i) => {
-          const v = spec.values[i]
+        {labels.map((label, i) => {
+          const v = values[i]
           const pct = (Math.abs(v) / maxAbs) * 100
           const neg = v < 0
           return (

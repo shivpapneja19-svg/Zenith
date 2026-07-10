@@ -93,11 +93,13 @@ export type ChatMessage = { role: "user" | "assistant"; content: string }
 export async function* streamChat(
   agentId: string,
   messages: ChatMessage[],
+  signal?: AbortSignal,
 ): AsyncGenerator<string> {
   const res = await authFetch(`${BASE}/agents/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ agent_id: agentId, messages }),
+    signal,
   })
   if (!res.ok || !res.body) throw new Error("Chat failed")
   const reader = res.body.getReader()
@@ -109,8 +111,8 @@ export async function* streamChat(
   }
 }
 
-export async function* streamBriefing(): AsyncGenerator<string> {
-  const res = await authFetch(`${BASE}/agents/briefing`)
+export async function* streamBriefing(signal?: AbortSignal): AsyncGenerator<string> {
+  const res = await authFetch(`${BASE}/agents/briefing`, { signal })
   if (!res.ok || !res.body) throw new Error("Briefing failed")
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
