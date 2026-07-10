@@ -1,6 +1,7 @@
 # backend/routers/plaid.py
-from __future__ import annotations
-
+# NOTE: no `from __future__ import annotations` here — string annotations break
+# FastAPI body-param resolution through slowapi's @limiter.limit wrapper
+# (ExchangeRequest gets demoted to a query param -> every request 422s).
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -91,8 +92,14 @@ async def exchange_token(
 
     await db.flush()
 
-    # Immediately sync holdings into positions table
-    await _sync_holdings(broker, db)
+    # Immediately sync holdings into positions table. Don't fail the link if
+    # holdings aren't ready yet (e.g. Plaid PRODUCT_NOT_READY right after Link);
+    # the user can re-sync from the Brokers page.
+    try:
+        await _sync_holdings(broker, db)
+    except Exception:
+        await db.commit()
+        return {"detail": f"Linked {body.institution_name}. Holdings sync pending — try Sync in a moment."}
     await db.commit()
 
     return {"detail": f"Linked {body.institution_name} and synced holdings."}

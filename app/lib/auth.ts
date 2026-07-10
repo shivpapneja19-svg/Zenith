@@ -109,6 +109,10 @@ export async function exchangePlaidToken(
       institution_name: institutionName,
     }),
   })
-  if (!res.ok) throw new Error("Token exchange failed")
+  if (!res.ok) {
+    const err = await res.json().catch(() => null)
+    const detail = typeof err?.detail === "string" ? err.detail : "Token exchange failed"
+    throw new Error(detail)
+  }
   return res.json()
 }
