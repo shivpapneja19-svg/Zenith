@@ -36,6 +36,25 @@ def _make_insert_stmt(article: dict):
         ).on_conflict_do_nothing(index_elements=["ticker", "url"])
 
 
+def _in_extended_hours() -> bool:
+    """True during US extended trading (4:00–20:00 ET, Mon–Fri) — the only
+    window where quotes move and price alerts can newly trigger."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    now = datetime.now(ZoneInfo("America/New_York"))
+    return now.weekday() < 5 and 4 <= now.hour < 20
+
+
+async def scan_alerts():
+    """Fast lane: evaluate alert rules every minute during trading hours so
+    price/signal alerts fire near-instantly (news alerts ride refresh_news)."""
+    if not _in_extended_hours():
+        return
+    from services.alerts import evaluate_rules
+    async with AsyncSessionLocal() as db:
+        await evaluate_rules(db)
+
+
 async def refresh_news():
     """Fetch news, then evaluate alert rules and seed organic news alerts."""
     async with AsyncSessionLocal() as db:
@@ -63,6 +82,15 @@ def start_scheduler():
         "interval",
         minutes=settings.news_refresh_minutes,
         id="news_refresh",
+        replace_existing=True,
+    )
+    # Near-instant price/signal alerts: scan every minute in trading hours
+    # (quotes are cached 60s in-process, so this adds no meaningful load)
+    scheduler.add_job(
+        scan_alerts,
+        "interval",
+        minutes=1,
+        id="alert_scan",
         replace_existing=True,
     )
     # Daily portfolio snapshot at 4:30 PM ET (20:30 UTC)

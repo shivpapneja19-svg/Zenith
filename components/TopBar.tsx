@@ -33,7 +33,7 @@ export default function TopBar({ onCommand }: { onCommand?: () => void }) {
         })
         .catch(() => {})
     poll()
-    const unreadInterval = setInterval(poll, 15_000)
+    const unreadInterval = setInterval(poll, 10_000)
 
     const tick = () => setStatus(getMarketStatus())
     tick()
