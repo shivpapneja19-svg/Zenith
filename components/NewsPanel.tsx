@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, useCallback } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import { AreaChart, Area, ResponsiveContainer, Tooltip } from 'recharts'
 import { streamNewsAnalysis, fetchChart, fetchPositions, fetchWatchlist } from '@/app/lib/api'
 
@@ -252,19 +253,27 @@ export default function NewsPanel({ item, onClose }: Props) {
     return () => window.removeEventListener('keydown', handler)
   }, [onClose])
 
-  if (!item) return null
-
-  const impact   = IMPACT_META[item.impact]    ?? IMPACT_META.low
-  const vector   = VECTOR_META[item.macroVector] ?? VECTOR_META.neutral
+  const impact   = IMPACT_META[item?.impact ?? 'low']         ?? IMPACT_META.low
+  const vector   = VECTOR_META[item?.macroVector ?? 'neutral'] ?? VECTOR_META.neutral
   const dirStyle = DIR_STYLE[vector.tickerDir]
 
+  // AnimatePresence keeps the panel mounted through the exit animation
   return (
-    <>
-      {/* Backdrop */}
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-[3px] z-40" onClick={onClose} />
-
-      {/* Panel */}
-      <div className={`fixed right-0 top-0 h-full w-[520px] bg-panel border-l ${vector.border} z-50 flex flex-col shadow-2xl ${impact.glow} overflow-hidden`}>
+    <AnimatePresence>
+      {item && (
+      <motion.div
+        key="news-backdrop"
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+        transition={{ duration: 0.25 }}
+        className="fixed inset-0 bg-black/60 backdrop-blur-[3px] z-40" onClick={onClose}
+      />
+      )}
+      {item && (
+      <motion.div
+        key="news-panel"
+        initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }}
+        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+        className={`fixed right-0 top-0 h-full w-[520px] bg-panel border-l ${vector.border} z-50 flex flex-col shadow-2xl ${impact.glow} overflow-hidden`}>
 
         {/* ── Header ── */}
         <div className="px-5 pt-5 pb-4 border-b border-border-base flex-shrink-0">
@@ -433,7 +442,8 @@ export default function NewsPanel({ item, onClose }: Props) {
             </a>
           </div>
         )}
-      </div>
-    </>
+      </motion.div>
+      )}
+    </AnimatePresence>
   )
 }

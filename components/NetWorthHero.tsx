@@ -6,6 +6,7 @@ import { fetchTrend, type PortfolioTrend } from '@/app/lib/api'
 import AnimatedNumber from './anim/AnimatedNumber'
 
 const PERIODS = [
+  { key: '1d', label: '1D', api: '1d', word: 'day' },
   { key: '1w', label: '1W', api: '5d', word: 'week' },
   { key: '1m', label: '1M', api: '1mo', word: 'month' },
   { key: '3m', label: '3M', api: '3mo', word: 'quarter' },
@@ -16,7 +17,7 @@ const EASE = [0.22, 1, 0.36, 1] as const
 
 export default function NetWorthHero() {
   const reduced = useReducedMotion()
-  const [period, setPeriod] = useState<(typeof PERIODS)[number]>(PERIODS[1])
+  const [period, setPeriod] = useState<(typeof PERIODS)[number]>(PERIODS[2]) // default 1M
   const [trend, setTrend] = useState<PortfolioTrend | null>(null)
   const [loading, setLoading] = useState(true)
   const cache = useRef<Record<string, PortfolioTrend>>({})
@@ -107,7 +108,13 @@ export default function NetWorthHero() {
       {/* Trend chart — clip-path wipe reveal (GPU-cheap, no pathLength jank) */}
       <div className="mt-5 h-[150px] w-full">
         {pts.length > 1 ? (
-          <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full h-full overflow-visible">
+          <svg
+            viewBox={`0 0 ${W} ${H}`}
+            preserveAspectRatio="none"
+            // Fade the stale period's chart while the new one loads, so the
+            // wipe-in never reads as "wrong graph drawn first, then redrawn"
+            className={`w-full h-full overflow-visible transition-opacity duration-200 ${loading ? 'opacity-25' : 'opacity-100'}`}
+          >
             <defs>
               <linearGradient id="nw-fill" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor={stroke} stopOpacity="0.18" />

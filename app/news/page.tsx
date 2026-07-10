@@ -67,6 +67,13 @@ export default function NewsPage() {
           ))}
         </div>
 
+        {/* Keyed by filter so switching tabs animates the whole feed in */}
+        <motion.div
+          key={filter}
+          initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35, ease: EASE }}
+          className="flex flex-col gap-6"
+        >
         {visible.length === 0 ? (
           <p className="text-subtle text-[12px] py-8 text-center">
             {filter === 'for-you' ? 'No news yet about stocks you follow. Add some on the Markets tab.' : 'No stories right now.'}
@@ -140,6 +147,7 @@ export default function NewsPage() {
             </div>
           </>
         )}
+        </motion.div>
       </div>
 
       <NewsPanel item={selected} onClose={() => setSelected(null)} />
