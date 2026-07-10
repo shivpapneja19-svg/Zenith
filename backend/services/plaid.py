@@ -1,6 +1,7 @@
 # backend/services/plaid.py
 import binascii
 import os
+import re
 from datetime import datetime, timezone
 
 import plaid
@@ -87,10 +88,19 @@ def exchange_public_token(public_token: str) -> dict:
     }
 
 
+# Security types we can actually price/chart (Yahoo-resolvable tickers).
+# Excludes cash, derivatives (options), and fixed income (CUSIP-style "tickers").
+_SYNCABLE_TYPES = {"equity", "etf", "mutual fund", "cryptocurrency"}
+
+# Real exchange tickers: 1-5 letters, optional class/series suffix (BRK.B, BF-B).
+_TICKER_RE = re.compile(r"^[A-Z]{1,5}([.\-][A-Z]{1,3})?$")
+
+
 def fetch_holdings(access_token_enc: str) -> list[dict]:
     """
     Fetch investment holdings from Plaid for a linked broker.
     Returns list of dicts with ticker, shares, value, institution data.
+    Skips unchartable securities (cash, options, bonds, 529 portfolios).
     """
     client = _plaid_client()
     access_token = decrypt_token(access_token_enc)
@@ -103,11 +113,21 @@ def fetch_holdings(access_token_enc: str) -> list[dict]:
     holdings = []
     for h in resp["holdings"]:
         sec = securities.get(h["security_id"], {})
-        ticker = sec.get("ticker_symbol") or sec.get("name", "UNKNOWN")
+        sec_type = str(sec.get("type") or "").lower()
+        ticker = (sec.get("ticker_symbol") or "").upper().strip()
+
+        # Only import securities we can price: real ticker + supported type
+        if sec_type not in _SYNCABLE_TYPES or not _TICKER_RE.match(ticker):
+            continue
+
+        # Crypto quotes/charts resolve as e.g. BTC-USD
+        if sec_type == "cryptocurrency" and not ticker.endswith("-USD"):
+            ticker = f"{ticker}-USD"
+
         quantity = float(h.get("quantity", 0))
         cost_basis = h.get("cost_basis")
         holdings.append({
-            "ticker": ticker.upper(),
+            "ticker": ticker,
             "company": sec.get("name", ticker),
             "shares": quantity,
             "value_usd": float(h.get("institution_value", 0)),
