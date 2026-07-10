@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
-import { getMe, login as authLogin, register as authRegister, logout as authLogout, setAccessToken } from './auth'
+import { getMe, login as authLogin, register as authRegister, loginWithGoogle as authGoogle, logout as authLogout, setAccessToken } from './auth'
 import { API_BASE } from './config'
 
 type User = {
@@ -21,6 +21,7 @@ type AuthCtx = {
   loading: boolean
   login: (email: string, password: string) => Promise<void>
   register: (email: string, password: string, fullName: string) => Promise<void>
+  loginWithGoogle: (credential: string) => Promise<void>
   logout: () => Promise<void>
 }
 
@@ -62,13 +63,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(me)
   }
 
+  const loginWithGoogle = async (credential: string) => {
+    await authGoogle(credential)
+    const me = await getMe()
+    setUser(me)
+  }
+
   const logout = async () => {
     await authLogout()
     setUser(null)
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, loginWithGoogle, logout }}>
       {children}
     </AuthContext.Provider>
   )

@@ -61,6 +61,22 @@ export async function register(email: string, password: string, full_name: strin
   return data
 }
 
+export async function loginWithGoogle(credential: string) {
+  const res = await fetch(`${BASE}/auth/google`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    body: JSON.stringify({ credential }),
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => null)
+    throw new Error(err?.detail || "Google sign-in failed")
+  }
+  const data = await res.json()
+  setAccessToken(data.access_token)
+  return data
+}
+
 export async function logout() {
   await fetch(`${BASE}/auth/logout`, { method: "POST", credentials: "include" })
   clearAccessToken()

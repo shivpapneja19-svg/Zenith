@@ -1,12 +1,27 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/app/lib/AuthContext'
 import ZenithLogo from '@/components/ZenithLogo'
 
+const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? ''
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize: (config: object) => void
+          renderButton: (el: HTMLElement, options: object) => void
+        }
+      }
+    }
+  }
+}
+
 export default function LoginPage() {
-  const { login, register } = useAuth()
+  const { login, register, loginWithGoogle } = useAuth()
   const router = useRouter()
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [email, setEmail] = useState('')
@@ -14,6 +29,51 @@ export default function LoginPage() {
   const [fullName, setFullName] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const googleBtnRef = useRef<HTMLDivElement>(null)
+
+  // Load Google Identity Services and render the official button
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID) return
+
+    const renderButton = () => {
+      if (!window.google || !googleBtnRef.current) return
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: async (resp: { credential: string }) => {
+          setError('')
+          setLoading(true)
+          try {
+            await loginWithGoogle(resp.credential)
+            router.push('/')
+          } catch (err: any) {
+            setError(err.message || 'Google sign-in failed')
+          } finally {
+            setLoading(false)
+          }
+        },
+      })
+      googleBtnRef.current.innerHTML = ''
+      window.google.accounts.id.renderButton(googleBtnRef.current, {
+        theme: 'filled_black',
+        size: 'large',
+        width: 288,
+        text: 'continue_with',
+        shape: 'pill',
+        logo_alignment: 'left',
+      })
+    }
+
+    if (window.google) {
+      renderButton()
+      return
+    }
+    const script = document.createElement('script')
+    script.src = 'https://accounts.google.com/gsi/client'
+    script.async = true
+    script.onload = renderButton
+    document.head.appendChild(script)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -60,6 +120,18 @@ export default function LoginPage() {
               </button>
             ))}
           </div>
+
+          {/* Continue with Google */}
+          {GOOGLE_CLIENT_ID && (
+            <>
+              <div ref={googleBtnRef} className="flex justify-center mb-4 min-h-[40px]" />
+              <div className="flex items-center gap-3 mb-4">
+                <span className="flex-1 h-px bg-border-base" />
+                <span className="text-subtle text-[9px] uppercase tracking-[1px]">or use email</span>
+                <span className="flex-1 h-px bg-border-base" />
+              </div>
+            </>
+          )}
 
           <form onSubmit={submit} className="flex flex-col gap-3">
             {mode === 'register' && (
