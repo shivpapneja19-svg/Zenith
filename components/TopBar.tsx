@@ -5,10 +5,18 @@ import Link from 'next/link'
 import { fetchUnreadCount } from '@/app/lib/alerts-api'
 import AlertsPanel from '@/components/AlertsPanel'
 import { useAuth } from '@/app/lib/AuthContext'
+import { getMarketStatus, type MarketStatus } from '@/app/lib/marketClock'
+
+const SESSION_DOT: Record<MarketStatus['session'], string> = {
+  open: 'bg-gain animate-pulse',
+  pre: 'bg-[#f59e0b]',
+  post: 'bg-[#f59e0b]',
+  closed: 'bg-subtle',
+}
 
 export default function TopBar({ onCommand }: { onCommand?: () => void }) {
   const { user } = useAuth()
-  const [time, setTime] = useState('')
+  const [status, setStatus] = useState<MarketStatus | null>(null)
   const [unread, setUnread] = useState(0)
   const [alertsOpen, setAlertsOpen] = useState(false)
 
@@ -17,13 +25,9 @@ export default function TopBar({ onCommand }: { onCommand?: () => void }) {
     pollUnread()
     const unreadInterval = setInterval(pollUnread, 60_000)
 
-    const tick = () => {
-      const now = new Date()
-      const etHour = (now.getUTCHours() - 4 + 24) % 24
-      setTime(`${String(etHour).padStart(2, '0')}:${String(now.getUTCMinutes()).padStart(2, '0')} ET`)
-    }
+    const tick = () => setStatus(getMarketStatus())
     tick()
-    const interval = setInterval(tick, 60_000)
+    const interval = setInterval(tick, 30_000)
     return () => { clearInterval(interval); clearInterval(unreadInterval) }
   }, [])
 
@@ -43,11 +47,15 @@ export default function TopBar({ onCommand }: { onCommand?: () => void }) {
       </button>
 
       <div className="ml-auto flex items-center gap-2.5">
-        {/* Live market status */}
-        <span className="hidden sm:flex items-center gap-1.5 text-muted text-[10px]">
-          <span className="w-1.5 h-1.5 rounded-full bg-gain animate-pulse" />
-          Markets open · {time}
-        </span>
+        {/* Live market status — real NYSE sessions, DST-correct */}
+        {status && (
+          <span className="hidden sm:flex items-center gap-1.5 text-muted text-[10px] whitespace-nowrap" title={`${status.label} · ${status.detail}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${SESSION_DOT[status.session]}`} />
+            <span className={status.session === 'open' ? 'text-body' : ''}>{status.label}</span>
+            <span className="text-subtle hidden md:inline">· {status.detail}</span>
+            <span className="text-subtle font-mono">· {status.etTime}</span>
+          </span>
+        )}
 
         {/* Alerts */}
         <button

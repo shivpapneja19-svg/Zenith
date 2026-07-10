@@ -8,11 +8,18 @@ import NewsPanel, { type NewsItem } from '@/components/NewsPanel'
 import TickerSearch from '@/components/TickerSearch'
 import CompareChart from '@/components/CompareChart'
 import StockLogo from '@/components/StockLogo'
+import { getMarketStatus } from '@/app/lib/marketClock'
 import Sparkline from '@/components/Sparkline'
 
 const EASE = [0.22, 1, 0.36, 1] as const
 
 export default function MarketsPage() {
+  const market = getMarketStatus()
+  const marketNote =
+    market.session === 'closed' ? 'Prices as of last close'
+    : market.session === 'pre' ? 'Pre-market — official prices from last close'
+    : market.session === 'post' ? 'After-hours moves not reflected'
+    : null
   const [trending, setTrending] = useState<TrendingStock[]>([])
   const [watchlist, setWatchlist] = useState<WatchlistQuote[]>([])
   const [compare, setCompare] = useState<string[]>([])
@@ -75,6 +82,7 @@ export default function MarketsPage() {
           <div className="flex items-center gap-2.5 mb-3">
             <span className="text-label text-[12px]">Trending today</span>
             <span className="text-accent-teal text-[10px] bg-accent-teal/10 border border-accent-teal/25 rounded-md px-2 py-0.5">Most active</span>
+            {marketNote && <span className="text-subtle text-[10px] ml-auto">{marketNote}</span>}
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {trending.length === 0
