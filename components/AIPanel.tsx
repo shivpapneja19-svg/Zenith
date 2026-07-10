@@ -105,19 +105,27 @@ export default function AIPanel({ open, onClose }: Props) {
     }
   }
 
-  /** Red stop button: abort the fetch, flush queued text, finalize the message. */
+  /**
+   * Red stop button: abort the fetch and stop dead — discard anything not yet
+   * rendered, and strip a half-streamed ```chart block so no orphaned
+   * "Drawing chart…" spinner survives on the finalized message.
+   */
   function stopStreaming() {
     abortRef.current?.abort()
     genRef.current++ // supersede the stream loop so late chunks are dropped
     stopDrip()
-    const leftover = queueRef.current
     queueRef.current = ''
     fetchDoneRef.current = true
     setHistories((prev) => {
       const hist = [...prev[dripAgentRef.current]]
       const last = hist[hist.length - 1]
       if (last?.role === 'assistant') {
-        hist[hist.length - 1] = { ...last, content: last.content + leftover, streaming: false }
+        let content = last.content
+        const openIdx = content.lastIndexOf('```chart')
+        if (openIdx !== -1 && content.indexOf('```', openIdx + 8) === -1) {
+          content = content.slice(0, openIdx).trimEnd()
+        }
+        hist[hist.length - 1] = { ...last, content: content || 'Stopped.', streaming: false }
       }
       return { ...prev, [dripAgentRef.current]: hist }
     })
@@ -353,10 +361,14 @@ export default function AIPanel({ open, onClose }: Props) {
                         seg.kind === 'chart' ? (
                           <AgentChart key={si} spec={seg.spec} />
                         ) : seg.kind === 'pending' ? (
-                          <div key={si} className="my-2.5 flex items-center gap-2 text-subtle text-[10px]">
-                            <span className="w-3 h-3 border border-subtle border-t-accent-teal rounded-full animate-spin" />
-                            Drawing chart…
-                          </div>
+                          // Only a live stream gets the spinner — a finalized
+                          // message with an incomplete block renders nothing
+                          msg.streaming ? (
+                            <div key={si} className="my-2.5 flex items-center gap-2 text-subtle text-[10px]">
+                              <span className="w-3 h-3 border border-subtle border-t-accent-teal rounded-full animate-spin" />
+                              Drawing chart…
+                            </div>
+                          ) : null
                         ) : (
                           <Prose key={si} text={seg.text} />
                         )
