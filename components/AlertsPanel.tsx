@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   fetchAlertFeed, fetchRules, createRule, deleteRule, toggleRule, markAllRead,
-  notifyDesktop, requestNotifyPermission,
+  notifyDesktop, requestNotifyPermission, getNotifyPermission,
   type TriggeredAlert, type AlertRule,
 } from '@/app/lib/alerts-api'
 
@@ -42,9 +42,7 @@ export default function AlertsPanel({ open, onClose, onRead }: Props) {
     Promise.all([fetchAlertFeed(), fetchRules()])
       .then(([f, r]) => { setFeed(f); setRules(r) })
       .finally(() => setLoading(false))
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      setNotifPermission(Notification.permission)
-    }
+    getNotifyPermission().then(setNotifPermission)
   }, [open])
 
   const handleMarkAllRead = async () => {

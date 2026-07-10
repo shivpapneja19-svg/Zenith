@@ -69,34 +69,86 @@ export async function markRead(id: number): Promise<void> {
 }
 
 // ─── Desktop notifications ────────────────────────────────────────────────────
+// Dual backend:
+//  • Browser / PWA: web Notification API (these are already OS-level toasts)
+//  • Tauri desktop wrap: WKWebView has no web Notification API, so we use the
+//    notification plugin injected at window.__TAURI__. When scaffolding the
+//    desktop app, enable `withGlobalTauri: true` and add
+//    `tauri-plugin-notification` — no changes needed here.
+
+type TauriNotifApi = {
+  isPermissionGranted(): Promise<boolean>
+  requestPermission(): Promise<'granted' | 'denied' | 'default'>
+  sendNotification(options: { title: string; body?: string }): void
+}
+
+function getTauriNotif(): TauriNotifApi | null {
+  if (typeof window === 'undefined') return null
+  const w = window as unknown as { __TAURI__?: { notification?: TauriNotifApi } }
+  return w.__TAURI__?.notification ?? null
+}
 
 const _notified = new Set<number>()
 let _primed = false
+// Cached permission for the Tauri path (its check is async; notifyDesktop is
+// sync). Refreshed by getNotifyPermission/requestNotifyPermission.
+let _tauriGranted = false
+
+/** Current permission state, whichever backend is active. */
+export async function getNotifyPermission(): Promise<NotificationPermission | 'unsupported'> {
+  const tauri = getTauriNotif()
+  if (tauri) {
+    try {
+      _tauriGranted = await tauri.isPermissionGranted()
+      return _tauriGranted ? 'granted' : 'default'
+    } catch { return 'unsupported' }
+  }
+  if (typeof window !== 'undefined' && 'Notification' in window) return Notification.permission
+  return 'unsupported'
+}
 
 /** Mark the current backlog as seen so a page load never re-notifies old alerts. */
 export function primeDesktopNotifications(alerts: TriggeredAlert[]) {
   for (const a of alerts) _notified.add(a.id)
   _primed = true
+  void getNotifyPermission() // warm the Tauri permission cache
 }
 
 /** Fire a desktop notification for each new unread alert (once per alert). */
 export function notifyDesktop(alerts: TriggeredAlert[]) {
-  if (typeof window === 'undefined' || !('Notification' in window)) return
-  if (!_primed || Notification.permission !== 'granted') return
+  if (typeof window === 'undefined' || !_primed) return
+  const tauri = getTauriNotif()
+  const canNotify = tauri
+    ? _tauriGranted
+    : 'Notification' in window && Notification.permission === 'granted'
+  if (!canNotify) return
+
   for (const a of alerts) {
     if (a.read || _notified.has(a.id)) continue
     _notified.add(a.id)
     try {
-      new Notification(a.title, {
-        body: a.message,
-        tag: `zenith-alert-${a.id}`,
-        icon: '/favicon.ico',
-      })
-    } catch { /* some browsers require a service worker; in-app feed still works */ }
+      if (tauri) {
+        tauri.sendNotification({ title: a.title, body: a.message })
+      } else {
+        new Notification(a.title, {
+          body: a.message,
+          tag: `zenith-alert-${a.id}`,
+          icon: '/favicon.ico',
+        })
+      }
+    } catch { /* in-app feed still shows the alert */ }
   }
 }
 
 export async function requestNotifyPermission(): Promise<NotificationPermission> {
+  const tauri = getTauriNotif()
+  if (tauri) {
+    try {
+      const p = await tauri.requestPermission()
+      _tauriGranted = p === 'granted'
+      return _tauriGranted ? 'granted' : 'denied'
+    } catch { return 'denied' }
+  }
   if (typeof window === 'undefined' || !('Notification' in window)) return 'denied'
   if (Notification.permission === 'default') return Notification.requestPermission()
   return Notification.permission
