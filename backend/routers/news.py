@@ -164,10 +164,26 @@ async def stock_take(
     heads = [i.headline for i in items if i.ticker == t or t in (i.affected_tickers or "").split(",")][:4]
     heads_str = "; ".join(heads) if heads else "no notable recent headlines"
 
+    # Same live data the rest of the app shows — take must match the badge
+    from services.alpha_vantage import get_quote
+    from services.signals import get_signal
+    try:
+        quote = await get_quote(t)
+        sig = await get_signal(t)
+    except Exception:
+        quote, sig = {}, {}
+    price_str = (
+        f"${quote['price']:,.2f} ({quote.get('day_change_pct', 0):+.2f}% today)"
+        if quote.get("price") else "price unavailable"
+    )
+    sig_str = f"{str(sig.get('signal', 'hold')).upper()} — {sig.get('signalNarrative', '')}"
+
     prompt = f"""Stock: {t}
+Price: {price_str}
+Zenith signal (the badge the user sees in the app, short-term technical): {sig_str}
 Recent headlines: {heads_str}
 
-Give a brief, useful read on this stock right now."""
+Give a brief, useful read on this stock right now. Your read must be consistent with the Zenith signal above — reference it, and if your view differs, say why in one clause (e.g. technicals vs fundamentals)."""
 
     client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
 

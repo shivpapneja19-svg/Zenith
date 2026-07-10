@@ -110,6 +110,15 @@ async def stream_agent_response(
     system = agent["system"]
     if portfolio_context:
         system += f"\n\n---\nLive Portfolio Context:\n{portfolio_context}"
+        system += (
+            "\n\nSignal consistency: the Zenith signal shown per holding is the rating the user "
+            "is looking at in the app right now. Never contradict it silently. When your view on "
+            "a stock differs from its Zenith signal, say so explicitly: state the signal, what "
+            "drives it (it is short-term technical: RSI, momentum, trend, volume), then your own "
+            "take and why they differ — e.g. the signal is a 20-day technical read while your "
+            "concern is valuation or fundamentals. Different horizons can disagree; unexplained "
+            "contradictions look like bugs."
+        )
 
     # Visual answers: the app renders fenced ```chart blocks as real charts.
     system += """

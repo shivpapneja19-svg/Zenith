@@ -10,6 +10,7 @@ from deps import get_current_user, require_paid_user
 from limiter import limiter
 from models import Position, NewsItem, User
 from services.alpha_vantage import get_batch_quotes
+from services.signals import get_batch_signals
 from services.claude_agent import stream_agent_response, AGENTS
 
 router = APIRouter(tags=["agents"])
@@ -116,6 +117,7 @@ async def _build_portfolio_context(user_id: int, db: AsyncSession) -> str:
 
     tickers = [p.ticker for p in positions]
     quotes = await get_batch_quotes(tickers)
+    signals = await get_batch_signals(tickers)
 
     total = sum(
         p.shares * quotes.get(p.ticker, {}).get("price", 0.0)
@@ -128,10 +130,18 @@ async def _build_portfolio_context(user_id: int, db: AsyncSession) -> str:
         day_change = quotes.get(p.ticker, {}).get("day_change_pct", 0.0)
         value = p.shares * price
         allocation = (value / total * 100) if total else 0.0
+        sig = signals.get(p.ticker, {})
+        sig_label = str(sig.get("signal", "hold")).upper()
+        sig_why = sig.get("signalNarrative", "")
         lines.append(
             f"{p.ticker} ({p.company}): {p.shares} shares @ ${price:.2f} "
             f"| value ${value:,.0f} ({allocation:.1f}%) "
-            f"| day {day_change:+.2f}%"
+            f"| day {day_change:+.2f}% "
+            f"| Zenith signal: {sig_label} — {sig_why}"
         )
 
-    return "\n".join(lines)
+    return (
+        "Each holding includes Zenith's quantitative signal — the exact badge "
+        "the user sees next to that stock in the app (RSI, 20-day momentum, "
+        "50-SMA, volume). Reference it when discussing a holding.\n" + "\n".join(lines)
+    )
