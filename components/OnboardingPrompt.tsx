@@ -1,161 +1,196 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import ConnectBrokerButton from './ConnectBrokerButton'
-import ZenithLogo from './ZenithLogo'
+import { motion, useReducedMotion } from 'framer-motion'
+import { useRouter } from 'next/navigation'
 import StockLogo from './StockLogo'
-import TickerSearch from './TickerSearch'
 import { useAuth, isPaid } from '@/app/lib/AuthContext'
 import { LANDING_URL } from '@/app/lib/config'
-import {
-  fetchWatchlist, addToWatchlist, removeFromWatchlist, type WatchlistQuote,
-} from '@/app/lib/api'
 
-const FEATURES = [
-  { icon: '⚡', label: 'Live portfolio tracking', sub: 'Real-time prices across all your brokers' },
-  { icon: '🧠', label: 'AI signal engine', sub: 'Buy/sell/hold signals with explainable reasoning' },
-  { icon: '📰', label: 'Macro intelligence', sub: 'News classified by impact on your specific holdings' },
-  { icon: '🤖', label: 'AI agents', sub: 'Portfolio Analyst, Market Researcher, Valuation Expert' },
+const EASE = [0.22, 1, 0.36, 1] as const
+
+// Sample portfolio behind the overlay — obviously illustrative, never real
+const SAMPLE = [
+  { ticker: 'AAPL', company: 'Apple Inc.', value: '$24,743', pct: '+0.9%' },
+  { ticker: 'NVDA', company: 'NVIDIA Corp.', value: '$31,622', pct: '+2.1%' },
+  { ticker: 'MSFT', company: 'Microsoft Corp.', value: '$18,844', pct: '+0.3%' },
 ]
 
-function WatchlistPanel() {
-  const [items, setItems] = useState<WatchlistQuote[]>([])
-  const [error, setError] = useState<string | null>(null)
+const TREND = 'M0 70 L60 62 L120 66 L180 48 L240 55 L300 38 L360 44 L420 28 L480 34 L540 20 L640 10'
 
-  useEffect(() => {
-    fetchWatchlist().then(setItems).catch(() => {})
-    const t = setInterval(() => fetchWatchlist().then(setItems).catch(() => {}), 60_000)
-    return () => clearInterval(t)
-  }, [])
-
-  const add = async (symbol: string) => {
-    setError(null)
-    try {
-      const q = await addToWatchlist(symbol)
-      setItems(prev => [...prev, q])
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not add ticker')
-    }
-  }
-
-  const remove = async (t: string) => {
-    await removeFromWatchlist(t)
-    setItems(prev => prev.filter(i => i.ticker !== t))
-  }
-
+function GhostDashboard({ reduced }: { reduced: boolean }) {
   return (
-    <div className="w-full max-w-md bg-card border border-border-base rounded-2xl overflow-visible">
-      <div className="px-4 py-3 border-b border-border-base flex items-center justify-between">
-        <span className="text-bright text-[11px] font-bold tracking-[0.5px]">WATCHLIST</span>
-        <span className="text-subtle text-[9px]">{items.length}/20 · refreshes every minute</span>
+    <div className="opacity-35 pointer-events-none select-none" aria-hidden="true">
+      <div className="text-label text-[11px] uppercase tracking-[1.2px]">Net worth</div>
+      <div className="font-mono text-bright text-[40px] font-bold tracking-[-0.02em] mt-1">$128,406</div>
+      <div className="text-gain text-[12px] font-mono mt-1.5">▲ $2,148 (1.7%) this month</div>
+      <svg viewBox="0 0 640 90" preserveAspectRatio="none" className="w-full h-[90px] mt-4">
+        <defs>
+          <clipPath id="ghost-reveal">
+            <motion.rect x="0" y="0" height="90"
+              initial={reduced ? { width: 640 } : { width: 0 }}
+              animate={{ width: 640 }}
+              transition={{ duration: 2, ease: 'easeOut', delay: 0.3 }} />
+          </clipPath>
+        </defs>
+        <g clipPath="url(#ghost-reveal)">
+          <path d={`${TREND} L640 90 L0 90 Z`} fill="var(--color-gain)" opacity="0.06" />
+          <path d={TREND} stroke="var(--color-gain)" strokeWidth="2" fill="none" strokeLinecap="round" />
+        </g>
+      </svg>
+      <div className="mt-4">
+        {SAMPLE.map((h) => (
+          <div key={h.ticker} className="flex items-center gap-3 py-2.5 border-b border-border-base last:border-0 text-[12px]">
+            <StockLogo ticker={h.ticker} size={26} />
+            <span className="text-bright font-semibold font-mono">{h.ticker}</span>
+            <span className="text-muted">{h.company}</span>
+            <span className="ml-auto text-bright font-mono">{h.value}</span>
+            <span className="text-gain font-mono text-[11px]">{h.pct}</span>
+          </div>
+        ))}
       </div>
-
-      <div className="px-4 py-2.5 border-b border-hover">
-        <TickerSearch onSelect={add} />
-      </div>
-      {error && <p className="px-4 py-1.5 text-loss text-[9px]">{error}</p>}
-
-      {items.length === 0 ? (
-        <p className="px-4 py-6 text-center text-subtle text-[10px]">
-          Add tickers to track live prices and set alerts.
-        </p>
-      ) : (
-        <div className="max-h-56 overflow-y-auto">
-          {items.map(item => (
-            <div key={item.ticker} className="px-4 py-2.5 border-b border-hover last:border-0 flex items-center gap-2.5 group">
-              <StockLogo ticker={item.ticker} size={20} />
-              <span className="text-bright text-[11px] font-bold font-mono">{item.ticker}</span>
-              <div className="ml-auto text-right">
-                <span className="text-body text-[11px] font-mono tabular-nums">
-                  {item.price != null ? `$${item.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—'}
-                </span>
-                {item.day_change_pct != null && (
-                  <span className={`ml-2 text-[10px] font-semibold tabular-nums ${item.day_change_pct >= 0 ? 'text-gain' : 'text-loss'}`}>
-                    {item.day_change_pct >= 0 ? '+' : ''}{item.day_change_pct.toFixed(2)}%
-                  </span>
-                )}
-              </div>
-              <button
-                onClick={() => remove(item.ticker)}
-                aria-label={`Remove ${item.ticker}`}
-                className="text-subtle hover:text-loss text-[11px] opacity-0 group-hover:opacity-100 transition-opacity"
-              >
-                ×
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   )
 }
 
-export default function OnboardingPrompt({ onLinked }: { onLinked: () => void }) {
+type Step = {
+  state: 'done' | 'now' | 'later'
+  title: string
+  desc?: string
+  chips?: string[]
+}
+
+function RunwayStep({ step, index }: { step: Step; index: number }) {
+  const bullet =
+    step.state === 'done' ? (
+      <span className="w-[22px] h-[22px] rounded-full bg-gain/10 border border-gain/40 text-gain text-[10px] flex items-center justify-center flex-shrink-0 mt-0.5">✓</span>
+    ) : step.state === 'now' ? (
+      <span className="w-[22px] h-[22px] rounded-full bg-accent-teal/10 border border-accent-teal/50 text-accent-teal text-[10px] font-mono flex items-center justify-center flex-shrink-0 mt-0.5 shadow-[0_0_0_4px_rgba(45,212,191,0.07)]">{index + 1}</span>
+    ) : (
+      <span className="w-[22px] h-[22px] rounded-full border border-border-base text-subtle text-[10px] font-mono flex items-center justify-center flex-shrink-0 mt-0.5">{index + 1}</span>
+    )
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.35 + index * 0.15, duration: 0.45, ease: EASE }}
+      className="flex gap-3.5 py-3 border-b border-border-base last:border-0 text-left"
+    >
+      {bullet}
+      <div className="min-w-0">
+        <div className={`text-[12px] font-semibold ${step.state === 'later' ? 'text-muted' : 'text-bright'}`}>{step.title}</div>
+        {step.desc && <div className="text-muted text-[10.5px] mt-1 leading-relaxed">{step.desc}</div>}
+        {step.chips && (
+          <div className="flex flex-wrap gap-1.5 mt-2">
+            {step.chips.map((c) => (
+              <span key={c} className="text-[9.5px] text-muted border border-border-base rounded-full px-2.5 py-0.5">{c}</span>
+            ))}
+          </div>
+        )}
+      </div>
+    </motion.div>
+  )
+}
+
+/**
+ * Dashboard empty state: the real dashboard rendered as a dimmed sample
+ * ("ghost portfolio") with a runway checklist floating over it.
+ * Paid users are routed to Brokers to link; free users see the upgrade path.
+ */
+export default function OnboardingPrompt({ onLinked: _onLinked }: { onLinked?: () => void }) {
+  const reduced = useReducedMotion() ?? false
+  const router = useRouter()
   const { user } = useAuth()
   const paid = isPaid(user)
+
+  const steps: Step[] = [
+    { state: 'done', title: 'Create your Zenith account' },
+    paid
+      ? {
+          state: 'now',
+          title: 'Link your brokerage',
+          desc: 'Secured by Plaid · read-only · credentials never stored',
+          chips: ['Robinhood', 'Fidelity', 'Schwab', '+ 12,000 more'],
+        }
+      : {
+          state: 'now',
+          title: 'Upgrade to Operator',
+          desc: 'Broker linking is part of the Operator plan. 7-day free trial — then link any of 12,000+ institutions, read-only via Plaid.',
+        },
+    {
+      state: 'later',
+      title: 'Get your first AI briefing',
+      desc: 'Trend, concentration risks, and a daily read — automatically.',
+    },
+  ]
+
   return (
-    <div className="flex flex-col items-center justify-start h-full p-8 gap-6 overflow-y-auto">
-      {/* Header */}
-      <div className="text-center">
-        <div className="flex items-center gap-2.5 justify-center mb-3">
-          <ZenithLogo size={24} />
-          <span className="text-bright font-semibold text-base tracking-wide">ZENITH</span>
-        </div>
-        <h1 className="text-bright text-xl font-bold mb-1.5">Welcome to your command center</h1>
-        <p className="text-subtle text-[11px] max-w-sm leading-relaxed">
-          Track the market with your free watchlist below, or connect a broker
-          to unlock your full portfolio with AI analysis.
-        </p>
+    <div className="relative h-full overflow-hidden">
+      {/* Ghost dashboard behind */}
+      <div className="max-w-3xl mx-auto px-6 sm:px-8 py-10">
+        <span className="absolute top-5 right-6 font-mono text-[9px] tracking-[1.5px] text-subtle border border-border-base rounded-md px-2 py-1">
+          SAMPLE DATA
+        </span>
+        <GhostDashboard reduced={reduced} />
       </div>
 
-      {/* Free-tier watchlist */}
-      <WatchlistPanel />
+      {/* Gradient + runway card */}
+      <div className="absolute inset-0 overflow-y-auto px-6"
+        style={{ background: 'linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.55) 38%, rgba(0,0,0,0.85) 100%)' }}>
+      <div className="min-h-full flex items-center justify-center py-8">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.15, duration: 0.55, ease: EASE }}
+          className="w-full max-w-md bg-card border border-border-hover rounded-2xl px-7 py-6 shadow-[0_24px_60px_rgba(0,0,0,0.6)]"
+        >
+          <div className="font-mono text-[9.5px] tracking-[2px] text-accent-teal uppercase">
+            {paid ? 'One step left' : 'Almost there'}
+          </div>
+          <h1 className="text-bright text-[19px] font-extrabold tracking-[-0.02em] mt-2">
+            {paid ? "Zero positions. Let's fix that." : 'This dashboard is waiting for your portfolio.'}
+          </h1>
+          <p className="text-muted text-[11.5px] leading-relaxed mt-1.5">
+            {paid
+              ? "Your account is live — Zenith just can't see a portfolio yet. Linking takes about a minute."
+              : 'Everything behind this card — live net worth, signals, AI briefings — switches on with the Operator plan.'}
+          </p>
 
-      {/* Upgrade path */}
-      <div className="w-full max-w-md bg-card border border-accent-teal/25 rounded-2xl p-5 text-center">
-        <p className="text-bright text-[12px] font-bold mb-1">Ready for the full command center?</p>
-        <p className="text-subtle text-[10px] leading-relaxed mb-4">
-          Link your real brokerage accounts to get live P&L, morning briefings,
-          and an AI analyst on every position. Zenith never sees your login —
-          authentication happens through Plaid's secure widget.
-        </p>
-        <div className="flex flex-col items-center gap-2">
-          {paid ? (
-            <>
-              <ConnectBrokerButton onSuccess={onLinked} />
-              <p className="text-subtle text-[8px]">
-                Supports Fidelity, Schwab, Robinhood, and 12,000+ institutions
-              </p>
-            </>
-          ) : (
-            <>
+          <div className="mt-4">
+            {steps.map((s, i) => <RunwayStep key={s.title} step={s} index={i} />)}
+          </div>
+
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.85, duration: 0.4 }}
+            className="mt-5 flex items-center gap-3"
+          >
+            {paid ? (
+              <button
+                onClick={() => router.push('/brokers')}
+                className="bg-accent-teal text-page text-[12px] font-bold px-5 py-2.5 rounded-xl hover:opacity-90 hover:scale-[1.02] active:scale-[0.98] transition-all"
+              >
+                Link your broker →
+              </button>
+            ) : (
               <a
                 href={`${LANDING_URL}/pricing`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="bg-accent-teal text-page text-[11px] font-bold px-6 py-2.5 rounded-xl hover:opacity-90 transition-opacity"
+                className="bg-accent-teal text-page text-[12px] font-bold px-5 py-2.5 rounded-xl hover:opacity-90 hover:scale-[1.02] active:scale-[0.98] transition-all"
               >
-                Upgrade to Operator
+                Upgrade to Operator →
               </a>
-              <p className="text-subtle text-[8px]">
-                7-day free trial · Fidelity, Schwab, Robinhood, and 12,000+ institutions
-              </p>
-            </>
-          )}
-        </div>
+            )}
+            <button
+              onClick={() => router.push('/markets')}
+              className="text-muted hover:text-body text-[11px] font-medium transition-colors"
+            >
+              Explore markets first
+            </button>
+          </motion.div>
+        </motion.div>
       </div>
-
-      {/* Feature list */}
-      <div className="grid grid-cols-2 gap-3 w-full max-w-md pb-4">
-        {FEATURES.map(f => (
-          <div key={f.label} className="bg-card border border-border-base rounded-xl px-4 py-3 flex gap-3 items-start">
-            <span className="text-base mt-0.5">{f.icon}</span>
-            <div>
-              <div className="text-body text-[11px] font-semibold">{f.label}</div>
-              <div className="text-subtle text-[9px] mt-0.5 leading-relaxed">{f.sub}</div>
-            </div>
-          </div>
-        ))}
       </div>
     </div>
   )

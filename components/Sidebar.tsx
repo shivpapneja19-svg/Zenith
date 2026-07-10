@@ -17,7 +17,8 @@ const Icon = ({ d, fill = false }: { d: string; fill?: boolean }) => (
 )
 
 const NAV = [
-  { label: 'Dashboard', href: '/', paidOnly: true, d: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 13h6v6h-6z' },
+  // Dashboard is visible on every plan — free users see the upgrade empty state
+  { label: 'Dashboard', href: '/', paidOnly: false, d: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 13h6v6h-6z' },
   { label: 'Markets', href: '/markets', paidOnly: false, d: 'M4 18l5-6 4 3 7-9' },
   { label: 'News', href: '/news', paidOnly: false, d: 'M4 5h16v14H4zM8 9h8M8 13h8M8 17h5' },
   { label: 'Brokers', href: '/brokers', paidOnly: false, d: 'M3 10h18M6 6l6-3 6 3M6 10v8M18 10v8M10 10v8M14 10v8M4 18h16' },

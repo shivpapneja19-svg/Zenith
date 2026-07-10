@@ -7,17 +7,12 @@ import HoldingsList from '@/components/HoldingsList'
 import OnboardingPrompt from '@/components/OnboardingPrompt'
 import { fetchPositions } from '@/app/lib/api'
 import { useAuth, isPaid } from '@/app/lib/AuthContext'
-import { useRouter } from 'next/navigation'
 
 export default function DashboardPage() {
   const { user, loading } = useAuth()
-  const router = useRouter()
   const [hasPositions, setHasPositions] = useState<boolean | null>(null)
 
-  // Explorer plan has no portfolio dashboard: their home is Markets
-  useEffect(() => {
-    if (!loading && user && !isPaid(user)) router.replace('/markets')
-  }, [loading, user, router])
+  const paid = isPaid(user)
 
   const checkPositions = useCallback(async () => {
     try {
@@ -29,6 +24,12 @@ export default function DashboardPage() {
   }, [])
 
   useEffect(() => { checkPositions() }, [checkPositions])
+
+  // Free plan: the dashboard is visible but shows the upgrade empty state —
+  // portfolio features are Operator+, and the prompt says so.
+  if (!loading && user && !paid) {
+    return <OnboardingPrompt />
+  }
 
   if (hasPositions === null) {
     return (
