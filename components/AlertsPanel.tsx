@@ -1,8 +1,10 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import {
   fetchAlertFeed, fetchRules, createRule, deleteRule, toggleRule, markAllRead,
+  notifyDesktop, requestNotifyPermission,
   type TriggeredAlert, type AlertRule,
 } from '@/app/lib/alerts-api'
 
@@ -32,6 +34,7 @@ export default function AlertsPanel({ open, onClose, onRead }: Props) {
   const [ruleType, setRuleType] = useState('price_above')
   const [threshold, setThreshold] = useState('')
   const [creating, setCreating] = useState(false)
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>('unsupported')
 
   useEffect(() => {
     if (!open) return
@@ -39,6 +42,9 @@ export default function AlertsPanel({ open, onClose, onRead }: Props) {
     Promise.all([fetchAlertFeed(), fetchRules()])
       .then(([f, r]) => { setFeed(f); setRules(r) })
       .finally(() => setLoading(false))
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      setNotifPermission(Notification.permission)
+    }
   }, [open])
 
   const handleMarkAllRead = async () => {
@@ -59,6 +65,14 @@ export default function AlertsPanel({ open, onClose, onRead }: Props) {
       )
       setRules(prev => [rule, ...prev])
       setTicker(''); setThreshold('')
+      // The backend evaluates the rule immediately on creation — refetch so
+      // an already-true condition shows up (and desktop-notifies) right now.
+      const fresh = await fetchAlertFeed()
+      const hadNew = fresh.some(a => !feed.some(b => b.id === a.id))
+      setFeed(fresh)
+      notifyDesktop(fresh)
+      onRead()
+      if (hadNew) setTab('feed')
     } catch {}
     finally { setCreating(false) }
   }
@@ -73,19 +87,38 @@ export default function AlertsPanel({ open, onClose, onRead }: Props) {
     setRules(prev => prev.map(r => r.id === id ? updated : r))
   }
 
-  if (!open) return null
+  const unreadCount = feed.filter(a => !a.read).length
 
   return (
-    <>
-      {/* Backdrop */}
-      <div className="fixed inset-0 z-40" onClick={onClose} />
-
-      {/* Panel */}
-      <div className="fixed right-0 top-0 h-full w-[360px] bg-card border-l border-border-base z-50 flex flex-col shadow-2xl">
+    <AnimatePresence>
+      {open && (
+      <motion.div key="alerts-backdrop" className="fixed inset-0 z-40" onClick={onClose}
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
+      )}
+      {open && (
+      <motion.div
+        key="alerts-dropdown"
+        initial={{ opacity: 0, y: -10, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: -8, scale: 0.98 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        className="fixed right-3 top-[54px] w-[360px] max-h-[72vh] bg-card border border-border-hover rounded-2xl z-50 flex flex-col shadow-[0_24px_60px_rgba(0,0,0,0.65)] overflow-hidden origin-top-right"
+      >
         {/* Header */}
-        <div className="px-4 py-3.5 border-b border-border-base flex items-center justify-between flex-shrink-0">
-          <span className="text-bright text-[11px] font-bold tracking-[0.5px]">Alerts</span>
-          <button onClick={onClose} className="text-subtle hover:text-body text-base leading-none">×</button>
+        <div className="px-4 py-3 border-b border-border-base flex items-center gap-2 flex-shrink-0">
+          <span className="text-bright text-[11px] font-bold tracking-[0.5px]">Notifications</span>
+          {unreadCount > 0 && (
+            <span className="bg-loss/15 text-loss text-[9px] font-bold rounded-full px-1.5 py-0.5 leading-none">{unreadCount}</span>
+          )}
+          <div className="ml-auto flex items-center gap-2.5">
+            {unreadCount > 0 && (
+              <button onClick={handleMarkAllRead}
+                className="text-accent-blue text-[10px] font-medium hover:underline">
+                Mark all read
+              </button>
+            )}
+            <button onClick={onClose} aria-label="Close notifications" className="text-subtle hover:text-body text-base leading-none">×</button>
+          </div>
         </div>
 
         {/* Tabs */}
@@ -107,13 +140,15 @@ export default function AlertsPanel({ open, onClose, onRead }: Props) {
             </div>
           ) : tab === 'feed' ? (
             <>
-              {feed.length > 0 && (
-                <div className="px-4 py-2 border-b border-hover flex justify-end">
-                  <button onClick={handleMarkAllRead}
-                    className="text-accent-blue text-[9px] hover:underline">
-                    Mark all read
-                  </button>
-                </div>
+              {notifPermission === 'default' && (
+                <button
+                  onClick={async () => setNotifPermission(await requestNotifyPermission())}
+                  className="w-full px-4 py-2.5 border-b border-hover flex items-center gap-2 text-left hover:bg-hover/50 transition-colors"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-accent-teal animate-pulse flex-shrink-0" />
+                  <span className="text-body text-[10px]">Get alerts on your desktop, even when Zenith is in the background</span>
+                  <span className="ml-auto text-accent-teal text-[10px] font-semibold flex-shrink-0">Enable</span>
+                </button>
               )}
               {feed.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-48 gap-2">
@@ -201,7 +236,8 @@ export default function AlertsPanel({ open, onClose, onRead }: Props) {
             </>
           )}
         </div>
-      </div>
-    </>
+      </motion.div>
+      )}
+    </AnimatePresence>
   )
 }

@@ -98,6 +98,16 @@ async def create_rule(
     db.add(rule)
     await db.commit()
     await db.refresh(rule)
+
+    # Evaluate immediately: if the condition already holds (e.g. price is
+    # already past the threshold), the alert fires now, not at the next
+    # scheduler pass.
+    try:
+        from services.alerts import evaluate_single_rule
+        await evaluate_single_rule(rule, db)
+    except Exception:
+        pass  # instant check is best-effort; the scheduler will catch up
+
     return rule
 
 

@@ -112,6 +112,35 @@ async def seed_news_alerts(db: AsyncSession) -> int:
     return fired
 
 
+async def evaluate_single_rule(rule: AlertRule, db: AsyncSession) -> TriggeredAlert | None:
+    """
+    Evaluate one rule right now (used on rule creation so alerts are instant
+    when the condition already holds). Returns the fired alert, if any.
+    """
+    if not rule.active or await _on_cooldown(rule, db):
+        return None
+
+    quotes, signals = await _fetch_market_data([rule.ticker])
+
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=2)
+    news_result = await db.execute(
+        select(NewsItem).where(
+            NewsItem.fetched_at >= cutoff,
+            NewsItem.impact == "high",
+            NewsItem.ticker == rule.ticker,
+        )
+    )
+    recent = {item.ticker: item for item in news_result.scalars().all()}
+
+    triggered = await _evaluate_rule(rule, quotes, signals, recent)
+    if triggered:
+        db.add(triggered)
+        await db.commit()
+        await db.refresh(triggered)
+        logger.info("Alert fired on create: user=%s rule=%s ticker=%s", rule.user_id, rule.id, rule.ticker)
+    return triggered
+
+
 # ─── Internal ─────────────────────────────────────────────────────────────────
 
 async def _fetch_market_data(tickers: list[str]):

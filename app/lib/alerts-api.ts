@@ -67,3 +67,37 @@ export async function markAllRead(): Promise<void> {
 export async function markRead(id: number): Promise<void> {
   await authFetch(`${API_BASE}/alerts/read/${id}`, { method: 'POST' })
 }
+
+// ─── Desktop notifications ────────────────────────────────────────────────────
+
+const _notified = new Set<number>()
+let _primed = false
+
+/** Mark the current backlog as seen so a page load never re-notifies old alerts. */
+export function primeDesktopNotifications(alerts: TriggeredAlert[]) {
+  for (const a of alerts) _notified.add(a.id)
+  _primed = true
+}
+
+/** Fire a desktop notification for each new unread alert (once per alert). */
+export function notifyDesktop(alerts: TriggeredAlert[]) {
+  if (typeof window === 'undefined' || !('Notification' in window)) return
+  if (!_primed || Notification.permission !== 'granted') return
+  for (const a of alerts) {
+    if (a.read || _notified.has(a.id)) continue
+    _notified.add(a.id)
+    try {
+      new Notification(a.title, {
+        body: a.message,
+        tag: `zenith-alert-${a.id}`,
+        icon: '/favicon.ico',
+      })
+    } catch { /* some browsers require a service worker; in-app feed still works */ }
+  }
+}
+
+export async function requestNotifyPermission(): Promise<NotificationPermission> {
+  if (typeof window === 'undefined' || !('Notification' in window)) return 'denied'
+  if (Notification.permission === 'default') return Notification.requestPermission()
+  return Notification.permission
+}

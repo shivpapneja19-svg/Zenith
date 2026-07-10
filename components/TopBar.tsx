@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { fetchUnreadCount } from '@/app/lib/alerts-api'
+import { fetchAlertFeed, primeDesktopNotifications, notifyDesktop, requestNotifyPermission } from '@/app/lib/alerts-api'
 import AlertsPanel from '@/components/AlertsPanel'
 import { useAuth } from '@/app/lib/AuthContext'
 import { getMarketStatus, type MarketStatus } from '@/app/lib/marketClock'
@@ -21,9 +21,19 @@ export default function TopBar({ onCommand }: { onCommand?: () => void }) {
   const [alertsOpen, setAlertsOpen] = useState(false)
 
   useEffect(() => {
-    const pollUnread = () => fetchUnreadCount().then(setUnread).catch(() => {})
-    pollUnread()
-    const unreadInterval = setInterval(pollUnread, 60_000)
+    // First fetch primes the "already seen" set so old alerts never
+    // desktop-notify on page load; later polls notify only genuinely new ones.
+    let first = true
+    const poll = () =>
+      fetchAlertFeed()
+        .then((feed) => {
+          if (first) { primeDesktopNotifications(feed); first = false }
+          else notifyDesktop(feed)
+          setUnread(feed.filter((a) => !a.read).length)
+        })
+        .catch(() => {})
+    poll()
+    const unreadInterval = setInterval(poll, 15_000)
 
     const tick = () => setStatus(getMarketStatus())
     tick()
@@ -57,19 +67,23 @@ export default function TopBar({ onCommand }: { onCommand?: () => void }) {
           </span>
         )}
 
-        {/* Alerts */}
+        {/* Notifications */}
         <button
-          onClick={() => setAlertsOpen(true)}
-          className="relative p-2 rounded-xl hover:bg-hover transition-colors"
-          title="Alerts"
+          onClick={() => {
+            requestNotifyPermission() // user gesture — safe moment to ask
+            setAlertsOpen((v) => !v)
+          }}
+          className={`relative p-2 rounded-xl transition-colors ${alertsOpen ? 'bg-hover text-body' : 'hover:bg-hover'}`}
+          title="Notifications"
+          aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-            className="text-muted hover:text-body transition-colors">
+            className={`transition-colors ${alertsOpen ? 'text-body' : 'text-muted hover:text-body'}`}>
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
             <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
           </svg>
           {unread > 0 && (
-            <span className="absolute top-0.5 right-0.5 bg-loss text-white text-[8px] font-bold rounded-full min-w-[15px] h-[15px] flex items-center justify-center px-0.5 leading-none">
+            <span className="absolute -top-0.5 -right-0.5 bg-loss text-white text-[8px] font-bold rounded-full min-w-[16px] h-[16px] flex items-center justify-center px-1 leading-none ring-2 ring-page">
               {unread > 99 ? '99+' : unread}
             </span>
           )}
@@ -95,7 +109,7 @@ export default function TopBar({ onCommand }: { onCommand?: () => void }) {
       <AlertsPanel
         open={alertsOpen}
         onClose={() => setAlertsOpen(false)}
-        onRead={() => fetchUnreadCount().then(setUnread).catch(() => {})}
+        onRead={() => fetchAlertFeed().then((f) => setUnread(f.filter((a) => !a.read).length)).catch(() => {})}
       />
     </header>
   )
