@@ -79,6 +79,9 @@ export default function AIPanel({ open, onClose }: Props) {
   // Only the newest stream may append — prevents StrictMode double-runs
   // from interleaving two responses into garbled text
   const genRef          = useRef(0)
+  // "Show full reply": bypass the typewriter and render chunks as they land
+  const skipDripRef     = useRef(false)
+  const [skipped, setSkipped] = useState(false)
 
   const messages = histories[activeAgent]
 
@@ -154,9 +157,10 @@ export default function AIPanel({ open, onClose }: Props) {
         return
       }
 
-      // Pop chars from queue
-      const chars = queueRef.current.slice(0, DRIP_CHARS_PER_TICK)
-      queueRef.current = queueRef.current.slice(DRIP_CHARS_PER_TICK)
+      // Pop chars from queue — all of them when the user asked for the full reply
+      const take = skipDripRef.current ? queueRef.current.length : DRIP_CHARS_PER_TICK
+      const chars = queueRef.current.slice(0, take)
+      queueRef.current = queueRef.current.slice(take)
 
       setHistories((prev) => {
         const hist = [...prev[dripAgentRef.current]]
@@ -176,6 +180,8 @@ export default function AIPanel({ open, onClose }: Props) {
     stopDrip()
     queueRef.current = ''
     fetchDoneRef.current = false
+    skipDripRef.current = false
+    setSkipped(false)
     setHistories((prev) => ({
       ...prev,
       [agent]: [{ role: 'assistant', content: '', streaming: true }],
@@ -212,6 +218,8 @@ export default function AIPanel({ open, onClose }: Props) {
     stopDrip()
     queueRef.current = ''
     fetchDoneRef.current = false
+    skipDripRef.current = false
+    setSkipped(false)
 
     setHistories((prev) => ({
       ...prev,
@@ -396,6 +404,21 @@ export default function AIPanel({ open, onClose }: Props) {
                 {s}
               </button>
             ))}
+          </div>
+        )}
+
+        {/* Show full reply — bypass the typewriter mid-stream */}
+        {isStreaming && !skipped && (
+          <div className="flex justify-center pb-1.5 flex-shrink-0">
+            <button
+              onClick={() => { skipDripRef.current = true; setSkipped(true) }}
+              className="flex items-center gap-1.5 text-muted hover:text-body text-[9.5px] font-medium bg-card border border-border-base hover:border-border-hover rounded-full px-3 py-1 transition-colors"
+            >
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M13 5l7 7-7 7M4 5l7 7-7 7" />
+              </svg>
+              Show full reply
+            </button>
           </div>
         )}
 
