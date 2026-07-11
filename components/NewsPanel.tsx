@@ -163,6 +163,9 @@ export default function NewsPanel({ item, onClose }: Props) {
   const queueRef      = useRef('')
   const fetchDoneRef  = useRef(false)
   const dripRef       = useRef<ReturnType<typeof setInterval> | null>(null)
+  // "Show full reply": bypass the typewriter, render chunks as they land
+  const skipDripRef   = useRef(false)
+  const [skipped, setSkipped] = useState(false)
   // Only the newest analysis run may write — kills StrictMode double-streams
   // that interleave two responses into garbled text.
   const genRef        = useRef(0)
@@ -178,8 +181,9 @@ export default function NewsPanel({ item, onClose }: Props) {
         if (fetchDoneRef.current) { stopDrip(); setStreaming(false) }
         return
       }
-      const chars = queueRef.current.slice(0, DRIP_CHARS)
-      queueRef.current = queueRef.current.slice(DRIP_CHARS)
+      const take = skipDripRef.current ? queueRef.current.length : DRIP_CHARS
+      const chars = queueRef.current.slice(0, take)
+      queueRef.current = queueRef.current.slice(take)
       setAnalysis((prev) => prev + chars)
     }, DRIP_MS)
   }, [stopDrip])
@@ -190,6 +194,8 @@ export default function NewsPanel({ item, onClose }: Props) {
     setStreaming(true)
     queueRef.current     = ''
     fetchDoneRef.current = false
+    skipDripRef.current  = false
+    setSkipped(false)
     startDrip()
     try {
       for await (const chunk of streamNewsAnalysis(id)) {
@@ -401,12 +407,27 @@ export default function NewsPanel({ item, onClose }: Props) {
                   <span className="text-subtle text-[9px] font-sans">Thinking through your positions…</span>
                 </div>
               ) : (
-                <p className="text-body text-[11px] leading-[1.75] font-sans whitespace-pre-wrap">
-                  {analysis}
-                  {streaming && (
-                    <span className="inline-block w-[2px] h-[11px] bg-accent-blue ml-0.5 animate-pulse align-middle" />
+                <>
+                  <p className="text-body text-[11px] leading-[1.75] font-sans whitespace-pre-wrap">
+                    {analysis}
+                    {streaming && (
+                      <span className="inline-block w-[2px] h-[11px] bg-accent-blue ml-0.5 animate-pulse align-middle" />
+                    )}
+                  </p>
+                  {streaming && !skipped && (
+                    <div className="flex justify-end mt-2">
+                      <button
+                        onClick={() => { skipDripRef.current = true; setSkipped(true) }}
+                        className="flex items-center gap-1.5 text-muted hover:text-body text-[9px] font-medium bg-panel border border-border-base hover:border-border-hover rounded-full px-2.5 py-1 transition-colors"
+                      >
+                        <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M13 5l7 7-7 7M4 5l7 7-7 7" />
+                        </svg>
+                        Show full reply
+                      </button>
+                    </div>
                   )}
-                </p>
+                </>
               )}
             </div>
           </div>
