@@ -80,12 +80,16 @@ const STATUS_STYLE: Record<string, { dot: string; badge: string; text: string }>
   offline:  { dot: 'bg-loss',               badge: 'bg-loss/10 border-loss/25 text-loss',      text: 'text-loss'  },
 }
 
+// Service health + API key panels are developer tooling — never shown in
+// production builds. NODE_ENV is inlined at build time.
+const DEV = process.env.NODE_ENV === 'development'
+
 export default function SettingsPage() {
   const [services, setServices] = useState<ServiceStatus[]>([])
-  const [backendVersion, setBackendVersion] = useState<string | null>(null)
   const [checked, setChecked] = useState(false)
 
   useEffect(() => {
+    if (!DEV) return
     const BASE = 'http://localhost:8000/api/v1'
 
     async function probe(url: string, name: string, detail: string): Promise<ServiceStatus> {
@@ -108,17 +112,6 @@ export default function SettingsPage() {
         probe(`${BASE}/agents`,                  'AI Agents',           'Anthropic Claude · 4 specialist agents'),
       ])
       setServices(results)
-
-      // Grab backend version from a simple health endpoint, fallback gracefully
-      try {
-        const res = await fetch('http://localhost:8000/', { cache: 'no-store', signal: AbortSignal.timeout(2000) })
-        if (res.ok) {
-          const data = await res.json()
-          setBackendVersion(data.version ?? '1.0.0')
-        }
-      } catch {
-        setBackendVersion('1.0.0')
-      }
       setChecked(true)
     }
 
@@ -133,10 +126,12 @@ export default function SettingsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-bright text-[13px] font-bold tracking-wide">Settings & System Status</h1>
-          <p className="text-muted text-[10px] font-sans mt-0.5">Service health, version info, and configuration</p>
+          <h1 className="text-bright text-[13px] font-bold tracking-wide">{DEV ? 'Settings & System Status' : 'Settings'}</h1>
+          <p className="text-muted text-[10px] font-sans mt-0.5">
+            {DEV ? 'Service health, version info, and configuration' : 'Your account and plan'}
+          </p>
         </div>
-        {checked && (
+        {DEV && checked && (
           <div className={`text-[9px] font-semibold tracking-wide ${allLive ? 'text-gain' : 'text-amber-400'}`}>
             {liveCount}/{services.length} services live
           </div>
@@ -146,7 +141,8 @@ export default function SettingsPage() {
       {/* Account */}
       <AccountCard />
 
-      {/* Service Health */}
+      {/* Service Health — developer panel, dev builds only */}
+      {DEV && (
       <div className="bg-card border border-border-base rounded-xl overflow-hidden">
         <div className="px-4 py-2.5 border-b border-border-base">
           <span className="text-label text-[9px] font-semibold uppercase tracking-[1.5px]">Service Health</span>
@@ -176,8 +172,10 @@ export default function SettingsPage() {
           })
         )}
       </div>
+      )}
 
-      {/* API Keys Status */}
+      {/* API Keys Status — developer panel, dev builds only */}
+      {DEV && (
       <div className="bg-card border border-border-base rounded-xl overflow-hidden">
         <div className="px-4 py-2.5 border-b border-border-base">
           <span className="text-label text-[9px] font-semibold uppercase tracking-[1.5px]">API Key Status</span>
@@ -206,20 +204,16 @@ export default function SettingsPage() {
           </div>
         ))}
       </div>
+      )}
 
-      {/* App Info */}
+      {/* About — user-safe: no stack, no model names */}
       <div className="bg-card border border-border-base rounded-xl p-4">
         <span className="text-label text-[9px] font-semibold uppercase tracking-[1.5px]">About Zenith</span>
         <div className="mt-3 grid grid-cols-2 gap-3">
           {[
-            { label: 'App',         value: 'Zenith'                    },
-            { label: 'Tagline',     value: 'Portfolio Command Center'  },
-            { label: 'Frontend',    value: 'Next.js 15 + Tailwind'     },
-            { label: 'Backend',     value: `FastAPI ${backendVersion ?? '…'}` },
-            { label: 'AI Model',    value: 'Claude Haiku 4 / Sonnet 4' },
-            { label: 'Data',        value: 'yfinance + Finnhub'        },
-            { label: 'Database',    value: 'SQLite (aiosqlite)'        },
-            { label: 'Version',     value: '0.2.0-alpha'               },
+            { label: 'App',     value: 'Zenith'                   },
+            { label: 'Tagline', value: 'Portfolio Command Center' },
+            { label: 'Version', value: '0.2.0'                    },
           ].map(({ label, value }) => (
             <div key={label}>
               <span className="text-subtle text-[8px] uppercase tracking-[1px]">{label}</span>
