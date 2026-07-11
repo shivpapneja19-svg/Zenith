@@ -49,7 +49,7 @@ export default function MarketsPage() {
   }, [])
 
   const openChart = (ticker: string, label: string, price: number, dc: number) =>
-    setSelected({ ticker, label, category: 'equity', price, day_change_pct: dc, week_change_pct: 0, signal: dc >= 0 ? 'risk-on' : 'risk-off' })
+    setSelected({ ticker, label, category: 'equity', price, day_change_pct: dc, week_change_pct: null, signal: dc >= 0 ? 'risk-on' : 'risk-off' })
 
   const addStock = async (symbol: string) => {
     setError(null)

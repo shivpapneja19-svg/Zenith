@@ -52,10 +52,12 @@ export default function HoldingsList() {
                   ticker: pos.ticker,
                   label: pos.company,
                   category: 'equity',
-                  price: num,
+                  // num is the position's dollar value — divide out shares
+                  price: pos.shares ? num / pos.shares : num,
                   day_change_pct: pos.dayChange,
-                  week_change_pct: 0,
-                  signal: pos.dayChange >= 0 ? 'risk-on' : 'risk-off',
+                  week_change_pct: null,
+                  // same signal-engine rating as the badge on this row
+                  signal: pos.signal,
                 })
               }
               className="group flex items-center gap-3.5 py-3 border-b border-border-base/60 last:border-0 text-left hover:bg-hover/40 -mx-2 px-2 rounded-lg transition-colors"

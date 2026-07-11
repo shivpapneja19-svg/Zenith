@@ -186,7 +186,6 @@ export default function SettingsPage() {
           { name: 'Anthropic',   key: 'ANTHROPIC_API_KEY',     status: 'configured', detail: 'Powers all 4 AI analyst agents'        },
           { name: 'Yahoo Finance', key: 'Built-in',            status: 'configured', detail: 'No key required · yfinance library'    },
           { name: 'Finnhub',     key: 'FINNHUB_API_KEY',       status: 'configured', detail: 'Macro news feed & sentiment vectors'   },
-          { name: 'Alpha Vantage', key: 'Legacy (unused)',     status: 'degraded',  detail: 'Not in use · replaced by yfinance'     },
         ].map((api) => (
           <div key={api.name} className="px-4 py-3.5 border-b border-hover last:border-0 flex items-center gap-4">
             <span className={`w-2 h-2 rounded-full flex-shrink-0 ${api.status === 'configured' ? 'bg-gain' : 'bg-amber-400'}`} />

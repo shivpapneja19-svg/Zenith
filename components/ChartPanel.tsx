@@ -20,8 +20,8 @@ export type AssetInfo = {
   category: string
   price: number
   day_change_pct: number
-  week_change_pct: number
-  signal: 'risk-on' | 'risk-off' | 'neutral'
+  week_change_pct: number | null // null = unknown, line is hidden
+  signal: 'risk-on' | 'risk-off' | 'neutral' | 'strong-buy' | 'buy' | 'hold' | 'watch' | 'sell'
 }
 
 type Props = {
@@ -130,11 +130,17 @@ export default function ChartPanel({ asset, onClose, onNews }: Props) {
   }
 
   const dayColor   = asset.day_change_pct  >= 0 ? 'text-gain' : 'text-loss'
-  const weekColor  = asset.week_change_pct >= 0 ? 'text-gain' : 'text-loss'
+  const weekColor  = (asset.week_change_pct ?? 0) >= 0 ? 'text-gain' : 'text-loss'
   const signalStyle: Record<string, string> = {
-    'risk-on':  'bg-gain/10 border-gain/30 text-gain',
-    'risk-off': 'bg-loss/10 border-loss/30 text-loss',
-    'neutral':  'bg-hover border-border-base text-muted',
+    'risk-on':    'bg-gain/10 border-gain/30 text-gain',
+    'risk-off':   'bg-loss/10 border-loss/30 text-loss',
+    'neutral':    'bg-hover border-border-base text-muted',
+    // Signal-engine badges — same rating shown next to the holding
+    'strong-buy': 'bg-gain/10 border-gain/30 text-gain',
+    'buy':        'bg-gain/10 border-gain/30 text-gain',
+    'hold':       'bg-amber-400/10 border-amber-400/30 text-amber-400',
+    'watch':      'bg-hover border-border-base text-muted',
+    'sell':       'bg-loss/10 border-loss/30 text-loss',
   }
 
   return (
@@ -173,7 +179,7 @@ export default function ChartPanel({ asset, onClose, onNews }: Props) {
         <div className="px-5 py-4 border-b border-border-base flex items-end gap-5 flex-shrink-0">
           <div>
             <div className="font-mono text-[28px] font-bold text-bright leading-none">
-              {asset.price > 1000
+              ${asset.price > 1000
                 ? asset.price.toLocaleString('en-US', { maximumFractionDigits: 0 })
                 : asset.price.toFixed(2)}
             </div>
@@ -183,9 +189,11 @@ export default function ChartPanel({ asset, onClose, onNews }: Props) {
             <div className={`font-mono text-[13px] font-bold ${dayColor}`}>
               {asset.day_change_pct >= 0 ? '+' : ''}{asset.day_change_pct.toFixed(2)}% today
             </div>
-            <div className={`font-mono text-[10px] ${weekColor}`}>
-              {asset.week_change_pct >= 0 ? '+' : ''}{asset.week_change_pct.toFixed(2)}% this week
-            </div>
+            {asset.week_change_pct != null && (
+              <div className={`font-mono text-[10px] ${weekColor}`}>
+                {asset.week_change_pct >= 0 ? '+' : ''}{asset.week_change_pct.toFixed(2)}% this week
+              </div>
+            )}
           </div>
           {chartData && (
             <div className="ml-auto pb-1 text-right">
