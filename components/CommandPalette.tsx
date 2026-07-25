@@ -112,7 +112,7 @@ export default function CommandPalette({ onOpenAI }: { onOpenAI?: () => void }) 
             exit={{ opacity: 0, y: -12, scale: 0.98 }}
             transition={{ duration: 0.22, ease: EASE }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-lg bg-card border border-border-hover rounded-2xl shadow-2xl overflow-hidden"
+            className="glass-depth relative w-full max-w-lg border border-border-hover rounded-2xl shadow-2xl overflow-hidden"
           >
             {/* Search */}
             <div className="flex items-center gap-3 px-4 py-3.5 border-b border-border-base">
@@ -174,7 +174,7 @@ function Row({ action, activeRow, onHover }: { action: Action; activeRow: boolea
       onMouseEnter={onHover}
       onClick={action.run}
       className={`w-full flex items-center gap-3 px-4 py-2.5 text-left transition-colors cursor-pointer ${
-        activeRow ? 'bg-hover' : ''
+        activeRow ? 'glass-btn bg-hover' : ''
       }`}
     >
       <span className="w-5 h-5 flex items-center justify-center text-accent-teal flex-shrink-0">{action.icon}</span>

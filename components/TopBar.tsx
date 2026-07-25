@@ -42,11 +42,11 @@ export default function TopBar({ onCommand }: { onCommand?: () => void }) {
   }, [])
 
   return (
-    <header className="bg-page/80 backdrop-blur-sm border-b border-border-base flex items-center gap-3 px-5 py-2.5 flex-shrink-0">
+    <header className="bg-page/80 backdrop-blur-sm border-b border-border-base flex items-center flex-wrap gap-x-3 gap-y-2 px-5 py-2.5 flex-shrink-0">
       {/* Search — click or ⌘K */}
       <button
         onClick={onCommand}
-        className="flex items-center gap-2.5 bg-card border border-border-base rounded-xl pl-3 pr-2.5 py-2 hover:border-border-hover transition-colors group w-full max-w-xs"
+        className="glass-depth flex items-center gap-2.5 border border-border-base rounded-xl pl-3 pr-2.5 py-2 hover:border-border-hover group w-full max-w-xs"
         title="Search — ⌘K"
       >
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-muted group-hover:text-body transition-colors">
@@ -56,13 +56,13 @@ export default function TopBar({ onCommand }: { onCommand?: () => void }) {
         <kbd className="ml-auto text-subtle text-[9px] font-mono border border-border-base rounded px-1.5 py-0.5">⌘K</kbd>
       </button>
 
-      <div className="ml-auto flex items-center gap-2.5">
+      <div className="ml-auto flex items-center flex-wrap justify-end gap-x-2.5 gap-y-2">
         {/* Live market status — real NYSE sessions, DST-correct */}
         {status && (
-          <span className="hidden sm:flex items-center gap-1.5 text-muted text-[10px] whitespace-nowrap" title={`${status.label} · ${status.detail}`}>
+          <span className="flex items-center gap-1.5 text-muted text-[10px] whitespace-nowrap">
             <span className={`w-1.5 h-1.5 rounded-full ${SESSION_DOT[status.session]}`} />
             <span className={status.session === 'open' ? 'text-body' : ''}>{status.label}</span>
-            <span className="text-subtle hidden md:inline">· {status.detail}</span>
+            <span className="text-subtle">· {status.detail}</span>
             <span className="text-subtle font-mono">· {status.etTime}</span>
           </span>
         )}
@@ -94,7 +94,7 @@ export default function TopBar({ onCommand }: { onCommand?: () => void }) {
           <Link
             href="/settings"
             title="Account & settings"
-            className="flex items-center gap-2 bg-card border border-border-base rounded-full pl-1 pr-3 py-1 hover:border-border-hover hover:bg-hover transition-colors"
+            className="glass-depth flex items-center gap-2 border border-border-base rounded-full pl-1 pr-3 py-1 hover:border-border-hover"
           >
             <span className="w-6 h-6 rounded-full bg-accent-teal/15 border border-accent-teal/40 flex items-center justify-center text-accent-teal text-[10px] font-bold">
               {(user.full_name || user.email)[0]?.toUpperCase()}

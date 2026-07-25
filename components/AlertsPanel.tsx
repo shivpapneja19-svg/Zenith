@@ -141,7 +141,7 @@ export default function AlertsPanel({ open, onClose, onRead }: Props) {
               {notifPermission === 'default' && (
                 <button
                   onClick={async () => setNotifPermission(await requestNotifyPermission())}
-                  className="w-full px-4 py-2.5 border-b border-hover flex items-center gap-2 text-left hover:bg-hover/50 transition-colors"
+                  className="glass-row w-full px-4 py-2.5 border-b border-hover flex items-center gap-2 text-left transition-colors"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-accent-teal animate-pulse flex-shrink-0" />
                   <span className="text-body text-[10px]">Get alerts on your desktop, even when Zenith is in the background</span>

@@ -73,7 +73,7 @@ function RunwayStep({ step, index }: { step: Step; index: number }) {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.35 + index * 0.15, duration: 0.45, ease: EASE }}
-      className="flex gap-3.5 py-3 border-b border-border-base last:border-0 text-left"
+      className="flex gap-3.5 py-2.5 border-b border-border-base last:border-0 text-left"
     >
       {bullet}
       <div className="min-w-0">
@@ -95,32 +95,48 @@ function RunwayStep({ step, index }: { step: Step; index: number }) {
  * Dashboard empty state: the real dashboard rendered as a dimmed sample
  * ("ghost portfolio") with a runway checklist floating over it.
  * Paid users are routed to Brokers to link; free users see the upgrade path.
+ * brokerLinked = a broker is connected but no holdings have synced yet.
  */
-export default function OnboardingPrompt({ onLinked: _onLinked }: { onLinked?: () => void }) {
+export default function OnboardingPrompt({
+  onLinked,
+  brokerLinked = false,
+}: {
+  onLinked?: () => void
+  brokerLinked?: boolean
+}) {
   const reduced = useReducedMotion() ?? false
   const router = useRouter()
   const { user } = useAuth()
   const paid = isPaid(user)
+  const linked = paid && brokerLinked
 
   const steps: Step[] = [
     { state: 'done', title: 'Create your Zenith account' },
-    paid
+    !paid
       ? {
-          state: 'now',
-          title: 'Link your brokerage',
-          desc: 'Secured by Plaid · read-only · credentials never stored',
-          chips: ['Robinhood', 'Fidelity', 'Schwab', '+ 12,000 more'],
-        }
-      : {
           state: 'now',
           title: 'Upgrade to Operator',
           desc: 'Broker linking is part of the Operator plan. 7-day free trial — then link any of 12,000+ institutions, read-only via Plaid.',
+        }
+      : linked
+        ? { state: 'done', title: 'Link your brokerage' }
+        : {
+            state: 'now',
+            title: 'Link your brokerage',
+            desc: 'Secured by Plaid · read-only · credentials never stored',
+            chips: ['Robinhood', 'Fidelity', 'Schwab', '+ 12,000 more'],
+          },
+    linked
+      ? {
+          state: 'now',
+          title: 'Sync your holdings',
+          desc: "Your broker is connected but no chartable holdings have come through yet. Hit Sync on the Brokers page — note that cash, options, and bonds don't import.",
+        }
+      : {
+          state: 'later',
+          title: 'Get your first AI briefing',
+          desc: 'Trend, concentration risks, and a daily read — automatically.',
         },
-    {
-      state: 'later',
-      title: 'Get your first AI briefing',
-      desc: 'Trend, concentration risks, and a daily read — automatically.',
-    },
   ]
 
   return (
@@ -136,23 +152,29 @@ export default function OnboardingPrompt({ onLinked: _onLinked }: { onLinked?: (
       {/* Gradient + runway card */}
       <div className="absolute inset-0 overflow-y-auto px-6"
         style={{ background: 'linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.55) 38%, rgba(0,0,0,0.85) 100%)' }}>
-      <div className="min-h-full flex items-center justify-center py-8">
+      <div className="min-h-full flex items-center justify-center py-4">
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.15, duration: 0.55, ease: EASE }}
-          className="w-full max-w-md bg-card border border-border-hover rounded-2xl px-7 py-6 shadow-[0_24px_60px_rgba(0,0,0,0.6)]"
+          className="glass-depth w-full max-w-md border border-border-hover rounded-2xl px-7 py-5 shadow-[0_24px_60px_rgba(0,0,0,0.6)]"
         >
           <div className="font-mono text-[9.5px] tracking-[2px] text-accent-teal uppercase">
-            {paid ? 'One step left' : 'Almost there'}
+            {linked ? 'Connected' : paid ? 'One step left' : 'Almost there'}
           </div>
           <h1 className="text-bright text-[19px] font-extrabold tracking-[-0.02em] mt-2">
-            {paid ? "Zero positions. Let's fix that." : 'This dashboard is waiting for your portfolio.'}
+            {linked
+              ? 'Broker linked. One sync away.'
+              : paid
+                ? "Zero positions. Let's fix that."
+                : 'This dashboard is waiting for your portfolio.'}
           </h1>
           <p className="text-muted text-[11.5px] leading-relaxed mt-1.5">
-            {paid
-              ? "Your account is live — Zenith just can't see a portfolio yet. Linking takes about a minute."
-              : 'Everything behind this card — live net worth, signals, AI briefings — switches on with the Operator plan.'}
+            {linked
+              ? "Your broker connection is live — Zenith just hasn't received your holdings yet."
+              : paid
+                ? "Your account is live — Zenith just can't see a portfolio yet. Linking takes about a minute."
+                : 'Everything behind this card — live net worth, signals, AI briefings — switches on with the Operator plan.'}
           </p>
 
           <div className="mt-4">
@@ -170,7 +192,7 @@ export default function OnboardingPrompt({ onLinked: _onLinked }: { onLinked?: (
                 onClick={() => router.push('/brokers')}
                 className="bg-accent-teal text-page text-[12px] font-bold px-5 py-2.5 rounded-xl hover:opacity-90 hover:scale-[1.02] active:scale-[0.98] transition-all"
               >
-                Link your broker →
+                {linked ? 'Sync holdings →' : 'Link your broker →'}
               </button>
             ) : (
               <a
@@ -183,10 +205,10 @@ export default function OnboardingPrompt({ onLinked: _onLinked }: { onLinked?: (
               </a>
             )}
             <button
-              onClick={() => router.push('/markets')}
+              onClick={() => (linked ? onLinked?.() : router.push('/markets'))}
               className="text-muted hover:text-body text-[11px] font-medium transition-colors"
             >
-              Explore markets first
+              {linked ? 'Check again' : 'Explore markets first'}
             </button>
           </motion.div>
         </motion.div>

@@ -89,7 +89,9 @@ async def login(request: Request, body: LoginRequest, response: Response, db: As
 
 
 @router.post("/google", response_model=TokenResponse)
+@limiter.limit("10/minute")
 async def google_auth(
+    request: Request,
     body: GoogleAuthRequest,
     response: Response,
     db: AsyncSession = Depends(get_db),

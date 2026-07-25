@@ -13,6 +13,10 @@ class Position(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    # Which linked broker this holding synced from — null for manually-added
+    # positions. Lets /portfolio/brokers report a real value per broker
+    # instead of a placeholder.
+    linked_broker_id: Mapped[Optional[int]] = mapped_column(ForeignKey("linked_brokers.id"), nullable=True, index=True)
     ticker: Mapped[str] = mapped_column(String(16))
     company: Mapped[str] = mapped_column(String(128))
     shares: Mapped[float] = mapped_column(default=0.0)

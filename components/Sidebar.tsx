@@ -30,8 +30,8 @@ export default function Sidebar({ onAIOpen }: Props) {
   const paid = isPaid(user)
 
   const linkClass = (active: boolean) =>
-    `flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-150 ${
-      active ? 'bg-accent-teal/12 text-accent-teal' : 'text-muted hover:text-body hover:bg-hover'
+    `flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-200 ${
+      active ? 'glass-glow bg-accent-teal/12 text-accent-teal' : 'text-muted hover:text-body hover:bg-hover'
     }`
 
   return (

@@ -60,7 +60,7 @@ export default function HoldingsList() {
                   signal: pos.signal,
                 })
               }
-              className="group flex items-center gap-3.5 py-3 border-b border-border-base/60 last:border-0 text-left hover:bg-hover/40 -mx-2 px-2 rounded-lg transition-colors"
+              className="group glass-row flex items-center gap-3.5 py-3 border-b border-border-base/60 last:border-0 text-left -mx-2 px-2 rounded-lg"
             >
               <StockLogo ticker={pos.ticker} size={30} />
               <div className="min-w-0">
@@ -68,7 +68,7 @@ export default function HoldingsList() {
                 <div className="text-muted text-[11px] truncate">{pos.company}</div>
               </div>
 
-              <span className={`hidden sm:inline text-[9px] font-semibold border rounded-md px-1.5 py-0.5 ${sig.cls}`}>
+              <span className={`text-[9px] font-semibold border rounded-md px-1.5 py-0.5 whitespace-nowrap ${sig.cls}`}>
                 {sig.label}
               </span>
 

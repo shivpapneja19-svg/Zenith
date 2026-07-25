@@ -12,6 +12,8 @@ from models import Position, NewsItem, User
 from services.alpha_vantage import get_batch_quotes
 from services.signals import get_batch_signals
 from services.claude_agent import stream_agent_response, AGENTS
+from routers.news import _user_tickers, _ago
+from routers.market import get_regime, get_macro
 
 router = APIRouter(tags=["agents"])
 
@@ -43,10 +45,13 @@ async def chat(
     current_user: User = Depends(require_paid_user),
 ):
     portfolio_context = await _build_portfolio_context(current_user.id, db)
+    market_context = await _build_market_context(current_user.id, db)
     messages = [{"role": m.role, "content": m.content} for m in req.messages]
 
     async def generate():
-        async for chunk in stream_agent_response(req.agent_id, messages, portfolio_context):
+        async for chunk in stream_agent_response(
+            req.agent_id, messages, portfolio_context + "\n\n" + market_context
+        ):
             yield chunk
 
     return StreamingResponse(generate(), media_type="text/plain")
@@ -64,27 +69,14 @@ async def morning_briefing(
     This is what makes Zenith feel alive — users open the app and get an instant, personalised read.
     """
     portfolio_context = await _build_portfolio_context(current_user.id, db)
-
-    # Grab the 5 highest-impact news items from the last 24h
-    news_result = await db.execute(
-        select(NewsItem)
-        .where(NewsItem.impact.in_(["high", "medium"]))
-        .order_by(desc(NewsItem.fetched_at))
-        .limit(5)
-    )
-    news_items = news_result.scalars().all()
-    news_context = "\n".join(
-        f"- [{item.impact.upper()}] {item.headline} ({item.source}, {item.macro_vector})"
-        for item in news_items
-    ) or "No significant news in the last 24 hours."
+    market_context = await _build_market_context(current_user.id, db)
 
     prompt = f"""Generate a morning briefing for this portfolio.
 
 Portfolio:
 {portfolio_context}
 
-Top market developments:
-{news_context}
+{market_context}
 
 Briefing format (follow exactly, no headers, no bullet points — flowing prose):
 1. One sentence on overall portfolio posture today (up/down, key driver).
@@ -144,4 +136,46 @@ async def _build_portfolio_context(user_id: int, db: AsyncSession) -> str:
         "Each holding includes Zenith's quantitative signal — the exact badge "
         "the user sees next to that stock in the app (RSI, 20-day momentum, "
         "50-SMA, volume). Reference it when discussing a holding.\n" + "\n".join(lines)
+    )
+
+
+async def _build_market_context(user_id: int, db: AsyncSession) -> str:
+    """
+    Same market regime, macro synthesis, and relevance-ranked news the user
+    sees on the Markets and News pages — every agent gets this, not just the
+    morning briefing, so the AI desk never contradicts what's on screen.
+    """
+    tickers = await _user_tickers(user_id, db)
+
+    news_result = await db.execute(
+        select(NewsItem).order_by(desc(NewsItem.fetched_at)).limit(30)
+    )
+    all_news = news_result.scalars().all()
+
+    def _is_relevant(item: NewsItem) -> bool:
+        affected = {t for t in (item.affected_tickers or "").split(",") if t}
+        return bool(tickers & ({item.ticker} | affected))
+
+    # Same priority as the "For you" tab: relevant first, then other high-impact.
+    relevant = [i for i in all_news if _is_relevant(i)][:6]
+    other_high_impact = [i for i in all_news if i.impact == "high" and i not in relevant][:3]
+    news_items = relevant + other_high_impact
+
+    news_lines = "\n".join(
+        f"- [{item.impact.upper()}{' · HELD/WATCHED' if _is_relevant(item) else ''}] "
+        f"{item.headline} ({item.source}, {_ago(item.fetched_at)})"
+        for item in news_items
+    ) or "No significant news in the last 24 hours."
+
+    regime = await get_regime(db)
+    macro = await get_macro(db)
+
+    return (
+        "Market regime and macro context — the same read shown on the Markets page, "
+        "reference it directly rather than describing 'the market' in the abstract:\n"
+        f"Regime: {regime.trend}, {regime.volatility} volatility, {regime.sentiment} sentiment "
+        f"(active setups: {', '.join(regime.active_strategies)}; suppressed: {', '.join(regime.suppressed_strategies)}).\n"
+        f"Macro: {macro.summary} — dominant vector {macro.dominant_vector}. {macro.portfolio_impact}\n\n"
+        "Recent news — the same feed shown on the News page. HELD/WATCHED means it touches "
+        "a ticker this client actually holds or watches:\n" + news_lines
     )

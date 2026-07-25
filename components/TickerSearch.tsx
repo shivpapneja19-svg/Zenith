@@ -77,12 +77,12 @@ export default function TickerSearch({ onSelect, placeholder = 'Search any stock
       </div>
 
       {open && results.length > 0 && (
-        <div className="absolute top-full left-0 right-0 mt-1.5 bg-card border border-border-hover rounded-xl shadow-2xl z-30 overflow-hidden">
+        <div className="glass-depth absolute top-full left-0 right-0 mt-1.5 border border-border-hover rounded-xl shadow-2xl z-30 overflow-hidden">
           {results.map(r => (
             <button
               key={r.symbol}
               onClick={() => pick(r.symbol)}
-              className="w-full flex items-center gap-2.5 px-3 py-2.5 border-b border-hover last:border-0 hover:bg-hover transition-colors text-left cursor-pointer"
+              className="glass-row w-full flex items-center gap-2.5 px-3 py-2.5 border-b border-hover last:border-0 transition-colors text-left cursor-pointer"
             >
               <StockLogo ticker={r.symbol} size={20} />
               <span className="text-bright text-[11px] font-bold font-mono w-16 flex-shrink-0">{r.symbol}</span>

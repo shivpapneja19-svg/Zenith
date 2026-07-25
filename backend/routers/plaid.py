@@ -185,9 +185,11 @@ async def _sync_holdings(broker: LinkedBroker, db: AsyncSession):
             pos.company = h["company"]
             pos.value_usd = h.get("value_usd")
             pos.avg_cost = h.get("avg_cost")
+            pos.linked_broker_id = broker.id
         else:
             db.add(Position(
                 user_id=broker.user_id,
+                linked_broker_id=broker.id,
                 ticker=h["ticker"],
                 company=h["company"],
                 shares=h["shares"],

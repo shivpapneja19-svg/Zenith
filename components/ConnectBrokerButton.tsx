@@ -58,7 +58,7 @@ export default function ConnectBrokerButton({ onSuccess }: Props) {
       <button
         onClick={fetchLinkToken}
         disabled={loading}
-        className="flex-[0.6] min-w-[120px] border border-dashed border-border-base rounded-xl px-3.5 py-2.5 flex items-center justify-center gap-1.5 hover:border-accent-blue hover:bg-accent-blue/5 transition-colors disabled:opacity-50"
+        className="glass-btn flex-[0.6] min-w-[120px] border border-dashed border-border-base rounded-xl px-3.5 py-2.5 flex items-center justify-center gap-1.5 hover:border-accent-blue hover:bg-accent-blue/5 transition-colors disabled:opacity-50"
       >
         {loading ? (
           <span className="text-subtle text-[10px]">Connecting…</span>

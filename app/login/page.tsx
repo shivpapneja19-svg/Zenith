@@ -34,9 +34,15 @@ export default function LoginPage() {
   // Load Google Identity Services and render the official button
   useEffect(() => {
     if (!GOOGLE_CLIENT_ID) return
+    let cancelled = false
 
     const renderButton = () => {
-      if (!window.google || !googleBtnRef.current) return
+      // StrictMode (dev) runs this effect twice; without this guard the
+      // second pass calls initialize() again and Google logs "called
+      // multiple times" — only the last instance's callback is live, and
+      // a mount that got cancelled before the script loaded must not
+      // render into a ref that's already gone.
+      if (cancelled || !window.google || !googleBtnRef.current) return
       window.google.accounts.id.initialize({
         client_id: GOOGLE_CLIENT_ID,
         callback: async (resp: { credential: string }) => {
@@ -65,13 +71,15 @@ export default function LoginPage() {
 
     if (window.google) {
       renderButton()
-      return
+    } else {
+      const script = document.createElement('script')
+      script.src = 'https://accounts.google.com/gsi/client'
+      script.async = true
+      script.onload = renderButton
+      document.head.appendChild(script)
     }
-    const script = document.createElement('script')
-    script.src = 'https://accounts.google.com/gsi/client'
-    script.async = true
-    script.onload = renderButton
-    document.head.appendChild(script)
+
+    return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

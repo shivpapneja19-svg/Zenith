@@ -93,9 +93,9 @@ export default function NetWorthHero() {
             <button
               key={p.key}
               onClick={() => setPeriod(p)}
-              className={`text-[11px] font-semibold rounded-lg px-2.5 py-1 transition-colors ${
+              className={`text-[11px] font-semibold rounded-lg px-2.5 py-1.5 transition-all duration-200 ${
                 period.key === p.key
-                  ? 'bg-accent-teal/12 text-accent-teal border border-accent-teal/30'
+                  ? 'glass-glow bg-accent-teal/12 text-accent-teal border border-accent-teal/30'
                   : 'text-muted hover:text-body border border-transparent'
               }`}
             >

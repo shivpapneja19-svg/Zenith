@@ -343,10 +343,10 @@ export default function NewsPanel({ item, onClose }: Props) {
                 {SPARK_PERIODS.map(({ value, label }) => (
                   <button key={value}
                     onClick={() => { setSparkPeriod(value); loadSparks(portTickers, value) }}
-                    className={`px-2 py-0.5 rounded text-[8px] font-bold transition-colors border
+                    className={`glass-btn px-2 py-0.5 rounded text-[8px] font-bold transition-colors border
                       ${sparkPeriod === value
                         ? 'bg-accent-blue/15 border-accent-blue/40 text-accent-blue'
-                        : 'bg-transparent border-border-base text-muted hover:text-label'
+                        : 'border-border-base text-muted hover:text-label'
                       }`}>
                     {label}
                   </button>
@@ -418,7 +418,7 @@ export default function NewsPanel({ item, onClose }: Props) {
                     <div className="flex justify-end mt-2">
                       <button
                         onClick={() => { skipDripRef.current = true; setSkipped(true) }}
-                        className="flex items-center gap-1.5 text-muted hover:text-body text-[9px] font-medium bg-panel border border-border-base hover:border-border-hover rounded-full px-2.5 py-1 transition-colors"
+                        className="glass-btn flex items-center gap-1.5 text-muted hover:text-body text-[9px] font-medium border border-border-base hover:border-border-hover rounded-full px-2.5 py-1 transition-colors"
                       >
                         <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M13 5l7 7-7 7M4 5l7 7-7 7" />

@@ -56,10 +56,10 @@ export default function NewsPage() {
             <button
               key={f.key}
               onClick={() => setFilter(f.key)}
-              className={`text-[12px] font-medium rounded-lg px-3.5 py-1.5 transition-colors border ${
+              className={`glass-btn text-[12px] font-medium rounded-lg px-3.5 py-1.5 transition-colors border ${
                 filter === f.key
                   ? 'bg-accent-teal text-page border-accent-teal'
-                  : 'text-label bg-card border-border-base hover:border-border-hover'
+                  : 'text-label border-border-base hover:border-border-hover'
               }`}
             >
               {f.label}

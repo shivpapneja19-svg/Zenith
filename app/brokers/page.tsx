@@ -109,9 +109,9 @@ export default function BrokersPage() {
                     key={b.name}
                     initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: i * 0.05, duration: 0.35, ease: EASE }}
-                    className="flex items-center gap-4 py-4 border-b border-border-base/60"
+                    className="glass-row flex items-center gap-4 py-4 border-b border-border-base/60 -mx-2 px-2 rounded-xl"
                   >
-                    <div className="w-11 h-11 rounded-2xl bg-card border border-border-base flex items-center justify-center flex-shrink-0">
+                    <div className="glass-btn w-11 h-11 rounded-2xl border border-border-base flex items-center justify-center flex-shrink-0">
                       <BrokerLogo name={b.name} size={26} />
                     </div>
                     <div className="min-w-0 flex-1">

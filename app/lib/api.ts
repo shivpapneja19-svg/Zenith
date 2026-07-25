@@ -90,6 +90,16 @@ export async function* streamNewsAnalysis(itemId: number): AsyncGenerator<string
 
 export type ChatMessage = { role: "user" | "assistant"; content: string }
 
+/** Error that keeps the HTTP status so the UI can tell "plan-gated" (403) from "backend down". */
+export class ApiError extends Error {
+  status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.name = "ApiError"
+    this.status = status
+  }
+}
+
 export async function* streamChat(
   agentId: string,
   messages: ChatMessage[],
@@ -101,7 +111,7 @@ export async function* streamChat(
     body: JSON.stringify({ agent_id: agentId, messages }),
     signal,
   })
-  if (!res.ok || !res.body) throw new Error("Chat failed")
+  if (!res.ok || !res.body) throw new ApiError("Chat failed", res.status)
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
   while (true) {
@@ -113,7 +123,7 @@ export async function* streamChat(
 
 export async function* streamBriefing(signal?: AbortSignal): AsyncGenerator<string> {
   const res = await authFetch(`${BASE}/agents/briefing`, { signal })
-  if (!res.ok || !res.body) throw new Error("Briefing failed")
+  if (!res.ok || !res.body) throw new ApiError("Briefing failed", res.status)
   const reader = res.body.getReader()
   const decoder = new TextDecoder()
   while (true) {

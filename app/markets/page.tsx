@@ -97,7 +97,7 @@ export default function MarketsPage() {
                       initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: i * 0.04, duration: 0.35, ease: EASE }}
                       onClick={() => openChart(s.symbol, s.name, s.price, s.change_pct)}
-                      className="bg-card border border-border-base rounded-2xl p-3.5 text-left hover:border-border-hover transition-colors"
+                      className="glass-depth border border-border-base rounded-2xl p-3.5 text-left hover:border-border-hover transition-colors"
                     >
                       <div className="flex items-center gap-2 mb-2.5">
                         <StockLogo ticker={s.symbol} size={22} />
@@ -139,7 +139,7 @@ export default function MarketsPage() {
                     key={item.ticker}
                     initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: i * 0.03, duration: 0.3, ease: EASE }}
-                    className="group flex items-center gap-3 py-3 border-b border-border-base/60 last:border-0"
+                    className="group glass-row flex items-center gap-3 py-3 border-b border-border-base/60 last:border-0 -mx-2 px-2 rounded-lg"
                   >
                     <button
                       onClick={() => toggleCompare(item.ticker)}

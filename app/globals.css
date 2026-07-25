@@ -38,6 +38,81 @@
   --ease-slide: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* ── Neo-glass surfaces ───────────────────────────────────────────────────
+   Soft-clay elevation blended with frosted glass. Classic neumorphism's
+   light/dark shadow PAIR doesn't read on a literal #000 page — a shadow the
+   same color as the page is invisible, so depth here comes from an INSET
+   highlight/shadow within each surface's own fill (contrast against the
+   card's tone, not the page), a lit top edge, and the brand teal standing
+   in for ambient light on emphasized surfaces. Pure additive classes — none
+   set `border-color` or `background-color` alone, so they layer onto
+   existing Tailwind border/bg utilities without fighting them. */
+
+.glass-depth {
+  background:
+    linear-gradient(155deg, rgba(255,255,255,0.055), rgba(255,255,255,0.012) 45%, transparent 75%),
+    var(--color-card);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.06),
+    inset -14px -14px 26px rgba(0,0,0,0.38);
+  backdrop-filter: blur(32px) saturate(1.3);
+  -webkit-backdrop-filter: blur(32px) saturate(1.3);
+  transition: box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+/* Lighter-weight glass for plain buttons/pills that don't need the full
+   inset-clay shadow — just the frosted, translucent, blurred feel. Uses
+   `background-image`, NOT the `background` shorthand: the shorthand resets
+   `background-color` to transparent, which silently wiped out any Tailwind
+   bg-* utility (bg-accent-teal, bg-hover, etc.) applied alongside it on an
+   active/selected state — e.g. the News page's selected filter pill lost
+   its solid teal fill entirely, leaving near-black text unreadable against
+   the page. background-image only adds the sheen layer, so a companion
+   background-color utility still shows through underneath it. */
+.glass-btn {
+  background-image: linear-gradient(155deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015) 60%);
+  backdrop-filter: blur(28px) saturate(1.3);
+  -webkit-backdrop-filter: blur(28px) saturate(1.3);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.07);
+  transition: background-image 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.glass-btn:hover {
+  background-image: linear-gradient(155deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02) 60%);
+}
+
+.glass-row {
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+.glass-row:hover {
+  background:
+    linear-gradient(155deg, rgba(255,255,255,0.045), rgba(255,255,255,0.008) 50%),
+    var(--color-hover);
+  backdrop-filter: blur(28px) saturate(1.25);
+  -webkit-backdrop-filter: blur(28px) saturate(1.25);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.05),
+    inset -10px -10px 20px rgba(0,0,0,0.3);
+}
+
+.glass-inset {
+  background:
+    linear-gradient(155deg, rgba(0,0,0,0.32), rgba(0,0,0,0.04) 55%),
+    var(--color-page);
+  box-shadow:
+    inset 3px 3px 8px rgba(0,0,0,0.65),
+    inset -1px -1px 0 rgba(255,255,255,0.02);
+}
+
+/* Emphasized / active — the brand teal acts as the light source */
+.glass-glow {
+  backdrop-filter: blur(28px) saturate(1.3);
+  -webkit-backdrop-filter: blur(28px) saturate(1.3);
+  box-shadow:
+    inset 0 1px 0 rgba(45,212,191,0.16),
+    inset -14px -14px 26px rgba(0,0,0,0.35),
+    0 0 24px rgba(45,212,191,0.10);
+}
+
 /* Scrollbar */
 ::-webkit-scrollbar { width: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }

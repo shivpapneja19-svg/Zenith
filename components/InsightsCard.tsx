@@ -31,7 +31,7 @@ export default function InsightsCard() {
         return (
           <div
             key={ins.title}
-            className={`bg-card border ${s.border} rounded-xl px-4 py-3 flex gap-2.5 items-start`}
+            className={`glass-depth border ${s.border} rounded-xl px-4 py-3 flex gap-2.5 items-start`}
           >
             <span className={`w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0 ${s.dot}`} />
             <div className="min-w-0">

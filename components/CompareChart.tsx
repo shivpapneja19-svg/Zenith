@@ -60,7 +60,7 @@ export default function CompareChart({ tickers, period = '1mo' }: { tickers: str
   const hoverX = hoverIdx != null ? (hoverIdx / (maxLen - 1)) * W : 0
 
   return (
-    <div className="bg-card border border-border-base rounded-2xl p-5">
+    <div className="glass-depth border border-border-base rounded-2xl p-5">
       <div className="flex items-center justify-between mb-4">
         <span className="text-label text-[12px]">Comparing {series.length} stocks · 1 month</span>
         {hoverIdx != null && (

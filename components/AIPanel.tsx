@@ -1,9 +1,10 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { streamChat, streamBriefing } from '@/app/lib/api'
+import { streamChat, streamBriefing, ApiError } from '@/app/lib/api'
 import AgentChart, { splitMessageContent } from '@/components/AgentChart'
-import { getAccessToken } from '@/app/lib/auth'
+import { useAuth, isPaid } from '@/app/lib/AuthContext'
+import { LANDING_URL } from '@/app/lib/config'
 
 type Props = {
   open: boolean
@@ -36,6 +37,10 @@ const SUGGESTIONS: Record<AgentId, string[]> = {
 const DRIP_INTERVAL_MS = 38
 const DRIP_CHARS_PER_TICK = 1
 
+// Shown when the backend plan-gates a request (403) — never blame the network
+const PLAN_GATED_MSG =
+  "The AI Analyst is part of the **Operator plan**. Your current plan covers markets, news, and watchlists — upgrade to unlock portfolio chat, morning briefings, and the full agent desk."
+
 /** Markdown-lite: **bold** spans inside a line. */
 function renderInline(line: string) {
   const parts = line.split(/\*\*(.+?)\*\*/g)
@@ -59,6 +64,8 @@ function Prose({ text }: { text: string }) {
 }
 
 export default function AIPanel({ open, onClose }: Props) {
+  const { user } = useAuth()
+  const paid = isPaid(user)
   const [activeAgent, setActiveAgent] = useState<AgentId>('analyst')
   const [input, setInput] = useState('')
   const [isStreaming, setIsStreaming] = useState(false)
@@ -95,11 +102,13 @@ export default function AIPanel({ open, onClose }: Props) {
 
   useEffect(() => {
     if (!open) { abortRef.current?.abort(); return }
-    // Auto-run morning briefing when panel opens and analyst has no history yet
-    if (open && histories.analyst.length === 0) {
+    // Auto-run morning briefing when panel opens and analyst has no history yet.
+    // Free tier never fires it — the panel shows the upgrade pitch instead of
+    // burning a request the backend will 403 anyway.
+    if (open && paid && histories.analyst.length === 0) {
       runBriefing()
     }
-  }, [open])
+  }, [open, paid])
 
   function stopDrip() {
     if (dripIntervalRef.current) {
@@ -196,19 +205,24 @@ export default function AIPanel({ open, onClose }: Props) {
         queueRef.current += chunk
       }
       fetchDoneRef.current = true
-    } catch {
+    } catch (err: unknown) {
       stopDrip()
       fetchDoneRef.current = true
+      const gated = err instanceof ApiError && err.status === 403
       setHistories((prev) => ({
         ...prev,
-        [agent]: [{ role: 'assistant', content: "Couldn't load briefing — check your connection.", streaming: false }],
+        [agent]: [{
+          role: 'assistant',
+          content: gated ? PLAN_GATED_MSG : "Couldn't load briefing — check your connection.",
+          streaming: false,
+        }],
       }))
       setIsStreaming(false)
     }
   }
 
   async function sendMessage(text: string) {
-    if (!text.trim() || isStreaming) return
+    if (!text.trim() || isStreaming || !paid) return
 
     const gen = ++genRef.current
     const agent = activeAgent
@@ -247,13 +261,14 @@ export default function AIPanel({ open, onClose }: Props) {
       fetchDoneRef.current = true
 
       if (!(err instanceof Error && err.name === 'AbortError')) {
+        const gated = err instanceof ApiError && err.status === 403
         setHistories((prev) => {
           const hist = [...prev[agent]]
           const last = hist[hist.length - 1]
           if (last?.role === 'assistant') {
             hist[hist.length - 1] = {
               ...last,
-              content: last.content || "Hmm, can't reach the backend — make sure it's running.",
+              content: last.content || (gated ? PLAN_GATED_MSG : "Hmm, can't reach the backend — make sure it's running."),
               streaming: false,
             }
           }
@@ -335,7 +350,27 @@ export default function AIPanel({ open, onClose }: Props) {
 
         {/* Messages */}
         <div className="flex-1 overflow-y-auto p-3.5 flex flex-col gap-3">
-          {messages.length === 0 && (
+          {!paid && messages.length === 0 && (
+            /* Free tier: the agent desk is Operator+ — say so instead of erroring */
+            <div className="flex flex-col items-center justify-center h-full gap-3 pb-8 text-center px-4">
+              <div className="text-[32px] opacity-10">{agent.icon}</div>
+              <div className="text-bright text-[12px] font-semibold">The agent desk is an Operator feature</div>
+              <div className="text-muted text-[10.5px] font-sans leading-relaxed max-w-[260px]">
+                Your plan includes markets, news, and watchlists. Upgrade to chat with the
+                {' '}{agent.label} about your live portfolio and get morning briefings.
+              </div>
+              <a
+                href={`${LANDING_URL}/pricing`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1 bg-accent-teal text-page text-[11px] font-bold px-4 py-2 rounded-lg hover:opacity-90 transition-opacity"
+              >
+                Upgrade to Operator →
+              </a>
+              <span className="text-subtle text-[9px]">7-day free trial · cancel anytime</span>
+            </div>
+          )}
+          {paid && messages.length === 0 && (
             <div className="flex flex-col items-center justify-center h-full gap-3 pb-8">
               <div className="text-[32px] opacity-10">{agent.icon}</div>
               <div className="text-muted text-[10px] font-sans text-center leading-relaxed max-w-[240px]">{agent.tooltip}</div>
@@ -395,12 +430,13 @@ export default function AIPanel({ open, onClose }: Props) {
         </div>
 
         {/* Suggestion chips */}
-        {messages.length === 0 && (
+        {paid && messages.length === 0 && (
           <div className="px-3.5 pb-2.5 flex flex-col gap-1.5 flex-shrink-0">
             <span className="text-subtle text-[8px] uppercase tracking-[1px] font-sans">Try asking</span>
             {SUGGESTIONS[activeAgent].map((s) => (
-              <button key={s} onClick={() => sendMessage(s)}
-                className="bg-card border border-border-base rounded-md px-2.5 py-1.5 text-dim text-[10px] font-sans text-left hover:border-border-hover hover:text-label transition-colors">
+              <button key={s} onClick={() => sendMessage(s)} disabled={isStreaming}
+                title={isStreaming ? 'Wait for the current reply to finish' : undefined}
+                className="glass-btn border border-border-base rounded-md px-2.5 py-1.5 text-dim text-[10px] font-sans text-left hover:border-border-hover hover:text-label transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-border-base disabled:hover:text-dim">
                 {s}
               </button>
             ))}
@@ -412,7 +448,7 @@ export default function AIPanel({ open, onClose }: Props) {
           <div className="flex justify-center pb-1.5 flex-shrink-0">
             <button
               onClick={() => { skipDripRef.current = true; setSkipped(true) }}
-              className="flex items-center gap-1.5 text-muted hover:text-body text-[9.5px] font-medium bg-card border border-border-base hover:border-border-hover rounded-full px-3 py-1 transition-colors"
+              className="glass-btn flex items-center gap-1.5 text-muted hover:text-body text-[9.5px] font-medium border border-border-base hover:border-border-hover rounded-full px-3 py-1 transition-colors"
             >
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M13 5l7 7-7 7M4 5l7 7-7 7" />
@@ -429,15 +465,16 @@ export default function AIPanel({ open, onClose }: Props) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            disabled={isStreaming}
-            placeholder={`Ask ${agent.shortLabel.toLowerCase()}...`}
+            disabled={isStreaming || !paid}
+            placeholder={paid ? `Ask ${agent.shortLabel.toLowerCase()}...` : 'Operator plan required'}
             aria-label={`Ask ${agent.label}`}
             className="flex-1 bg-card border border-border-base rounded-lg px-3 py-2 text-bright text-[11px] font-sans outline-none focus:border-accent-blue placeholder:text-subtle transition-colors disabled:opacity-50"
           />
           <button
             onClick={() => isStreaming ? stopStreaming() : sendMessage(input)}
+            disabled={!paid && !isStreaming}
             aria-label={isStreaming ? 'Stop' : 'Send'}
-            className={`w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs transition-colors
+            className={`w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs transition-colors disabled:opacity-40 disabled:cursor-not-allowed
               ${isStreaming ? 'bg-loss/80 hover:bg-loss' : 'bg-accent-blue hover:bg-accent-blue/80'}`}>
             {isStreaming ? '■' : '↑'}
           </button>

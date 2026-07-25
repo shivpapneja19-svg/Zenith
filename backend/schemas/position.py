@@ -11,7 +11,7 @@ class SignalFactor(BaseModel):
 class PositionOut(BaseModel):
     ticker: str
     company: str
-    shares: int
+    shares: float
     value: str
     allocation: float
     dayChange: float = Field(validation_alias="day_change")

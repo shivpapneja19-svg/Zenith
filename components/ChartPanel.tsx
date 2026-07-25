@@ -209,10 +209,10 @@ export default function ChartPanel({ asset, onClose, onNews }: Props) {
         <div className="px-5 pt-3.5 pb-2 flex gap-1.5 flex-shrink-0">
           {PERIODS.map((p) => (
             <button key={p} onClick={() => setPeriod(p)}
-              className={`px-3 py-1.5 rounded-md text-[9px] font-bold uppercase tracking-wide transition-colors border
+              className={`glass-btn px-3 py-1.5 rounded-md text-[9px] font-bold uppercase tracking-wide transition-colors border
                 ${period === p
                   ? 'bg-accent-blue/10 border-accent-blue/40 text-accent-blue'
-                  : 'bg-card border-border-base text-muted hover:text-label hover:border-border-hover'
+                  : 'border-border-base text-muted hover:text-label hover:border-border-hover'
                 }`}>
               {PERIOD_LABEL[p]}
             </button>

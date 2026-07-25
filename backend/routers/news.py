@@ -1,7 +1,7 @@
 # backend/routers/news.py
 from __future__ import annotations
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,6 +10,7 @@ import anthropic
 from config import settings
 from database import get_db
 from deps import get_current_user
+from limiter import limiter
 from models import NewsItem, Position, User, WatchlistItem
 from schemas.news import NewsItemOut
 
@@ -32,9 +33,17 @@ def _ago(dt: datetime) -> str:
     return f"{hours} hr ago"
 
 
-def _build_item(item: NewsItem, user_tickers: set[str] | None = None) -> NewsItemOut:
-    # Real AI-classified affected tickers from ingestion (comma-separated)
-    affected = [t for t in (item.affected_tickers or "").split(",") if t]
+def _build_item(
+    item: NewsItem,
+    user_tickers: set[str] | None = None,
+    extra_affected: set[str] | None = None,
+) -> NewsItemOut:
+    # Real AI-classified affected tickers from ingestion (comma-separated),
+    # plus any tickers merged in from duplicate ingestions of this same
+    # article under a different primary ticker (see get_news dedup).
+    affected = {t for t in (item.affected_tickers or "").split(",") if t}
+    affected |= extra_affected or set()
+    affected.discard(item.ticker)
     tickers_here = {item.ticker, *affected}
     relevant = bool(user_tickers and (tickers_here & user_tickers))
 
@@ -53,7 +62,7 @@ def _build_item(item: NewsItem, user_tickers: set[str] | None = None) -> NewsIte
         impact=impact,
         macro_vector=item.macro_vector,
         ago=_ago(item.fetched_at),
-        affected_tickers=affected,
+        affected_tickers=sorted(affected),
         relevant=relevant,
     )
 
@@ -65,12 +74,39 @@ async def get_news(
     limit: int = 20,
 ):
     tickers = await _user_tickers(current_user.id, db)
+    # Pull a larger pool than requested: the same article gets ingested once
+    # per ticker it's relevant to (see uq_news_ticker_url), so a story that
+    # touches two of the user's holdings exists as two identical-looking
+    # rows. Dedup by URL before truncating to `limit` distinct stories,
+    # merging each duplicate's ticker into the kept row's affected list so
+    # relevance still reflects every holding the story actually touches.
     result = await db.execute(
-        select(NewsItem).order_by(desc(NewsItem.fetched_at)).limit(limit)
+        select(NewsItem).order_by(desc(NewsItem.fetched_at)).limit(limit * 3)
     )
+    rows = result.scalars().all()
+
+    by_url: dict[str, list[NewsItem]] = {}
+    order: list[str] = []
+    for row in rows:
+        key = row.url or f"id-{row.id}"
+        if key not in by_url:
+            by_url[key] = []
+            order.append(key)
+        by_url[key].append(row)
+
+    out = []
+    for key in order[:limit]:
+        dupes = by_url[key]
+        primary = dupes[0]
+        extra = set()
+        for d in dupes:
+            extra.add(d.ticker)
+            extra.update(t for t in (d.affected_tickers or "").split(",") if t)
+        out.append(_build_item(primary, tickers, extra_affected=extra))
+
     # Pure recency: "All markets" shows the latest. The frontend filters
     # "For you" (relevant) and "High impact" from this list.
-    return [_build_item(i, tickers) for i in result.scalars().all()]
+    return out
 
 
 @router.get("/news/{item_id}", response_model=NewsItemOut)
@@ -83,7 +119,9 @@ async def get_news_item(item_id: int, db: AsyncSession = Depends(get_db)):
 
 
 @router.get("/news/{item_id}/analyze")
+@limiter.limit("20/minute")
 async def analyze_news(
+    request: Request,
     item_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -150,7 +188,9 @@ async def news_for_ticker(ticker: str, db: AsyncSession = Depends(get_db), limit
 
 
 @router.get("/stock/{ticker}/take")
+@limiter.limit("20/minute")
 async def stock_take(
+    request: Request,
     ticker: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),

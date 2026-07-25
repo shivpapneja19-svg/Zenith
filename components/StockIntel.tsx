@@ -82,7 +82,7 @@ export default function StockIntel({ ticker, onNews }: { ticker: string; onNews?
               <button
                 key={n.id}
                 onClick={() => onNews?.(n.id)}
-                className="group text-left py-2.5 border-b border-border-base/50 last:border-0 hover:bg-hover/40 -mx-2 px-2 rounded transition-colors"
+                className="group glass-row text-left py-2.5 border-b border-border-base/50 last:border-0 -mx-2 px-2 rounded transition-colors"
               >
                 <div className="flex items-center gap-2 mb-1">
                   <span className={`text-[7px] font-semibold uppercase border rounded px-1 py-0.5 ${IMPACT_CLS[n.impact] ?? IMPACT_CLS.low}`}>

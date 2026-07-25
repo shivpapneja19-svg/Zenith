@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, isPaid } from '@/app/lib/AuthContext'
 import { LANDING_URL } from '@/app/lib/config'
+import { authFetch } from '@/app/lib/auth'
 
 const TIER_META: Record<string, { label: string; badge: string; blurb: string }> = {
   free:     { label: 'Explorer',  badge: 'bg-subtle/10 border-border-base text-label',              blurb: 'Market intelligence and watchlists' },
@@ -18,7 +19,7 @@ function AccountCard() {
   const tier = TIER_META[user.subscription_tier ?? 'free'] ?? TIER_META.free
 
   return (
-    <div className="bg-card border border-border-base rounded-xl overflow-hidden">
+    <div className="glass-depth border border-border-base rounded-xl overflow-hidden">
       <div className="px-4 py-2.5 border-b border-border-base">
         <span className="text-label text-[9px] font-semibold uppercase tracking-[1.5px]">Account</span>
       </div>
@@ -51,14 +52,14 @@ function AccountCard() {
             href={`${LANDING_URL}/pricing`}
             target="_blank"
             rel="noopener noreferrer"
-            className="border border-border-base text-label text-[10px] font-semibold px-4 py-2 rounded-lg hover:bg-hover transition-colors"
+            className="glass-btn border border-border-base text-label text-[10px] font-semibold px-4 py-2 rounded-lg hover:bg-hover transition-colors"
           >
             Manage plan
           </a>
         )}
         <button
           onClick={async () => { await logout(); router.push('/login') }}
-          className="border border-loss/30 text-loss text-[10px] font-semibold px-4 py-2 rounded-lg hover:bg-loss/10 transition-colors"
+          className="glass-btn border border-loss/30 text-loss text-[10px] font-semibold px-4 py-2 rounded-lg hover:bg-loss/10 transition-colors"
         >
           Sign out
         </button>
@@ -95,7 +96,10 @@ export default function SettingsPage() {
     async function probe(url: string, name: string, detail: string): Promise<ServiceStatus> {
       const start = Date.now()
       try {
-        const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(4000) })
+        // authFetch, not raw fetch: Market Data/Portfolio Engine/News Feed all
+        // require auth, so an unauthenticated probe always 401s and reports
+        // "degraded" regardless of whether the service is actually healthy.
+        const res = await authFetch(url, { cache: 'no-store', signal: AbortSignal.timeout(4000) })
         const latency = `${Date.now() - start}ms`
         return { name, status: res.ok ? 'live' : 'degraded', latency, detail }
       } catch {
@@ -143,7 +147,7 @@ export default function SettingsPage() {
 
       {/* Service Health — developer panel, dev builds only */}
       {DEV && (
-      <div className="bg-card border border-border-base rounded-xl overflow-hidden">
+      <div className="glass-depth border border-border-base rounded-xl overflow-hidden">
         <div className="px-4 py-2.5 border-b border-border-base">
           <span className="text-label text-[9px] font-semibold uppercase tracking-[1.5px]">Service Health</span>
         </div>
@@ -176,7 +180,7 @@ export default function SettingsPage() {
 
       {/* API Keys Status — developer panel, dev builds only */}
       {DEV && (
-      <div className="bg-card border border-border-base rounded-xl overflow-hidden">
+      <div className="glass-depth border border-border-base rounded-xl overflow-hidden">
         <div className="px-4 py-2.5 border-b border-border-base">
           <span className="text-label text-[9px] font-semibold uppercase tracking-[1.5px]">API Key Status</span>
         </div>
@@ -207,7 +211,7 @@ export default function SettingsPage() {
       )}
 
       {/* About — user-safe: no stack, no model names */}
-      <div className="bg-card border border-border-base rounded-xl p-4">
+      <div className="glass-depth border border-border-base rounded-xl p-4">
         <span className="text-label text-[9px] font-semibold uppercase tracking-[1.5px]">About Zenith</span>
         <div className="mt-3 grid grid-cols-2 gap-3">
           {[
