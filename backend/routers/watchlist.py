@@ -1,6 +1,7 @@
 # backend/routers/watchlist.py
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Optional
 
@@ -17,6 +18,18 @@ from services.alpha_vantage import get_batch_quotes
 router = APIRouter(prefix="/watchlist", tags=["watchlist"])
 
 _MAX_TICKERS = 20
+
+# ASCII-only ticker shape covering plain equities (AAPL), share classes
+# (BRK.B), crypto pairs (BTC-USD), and index/FX symbols (^VIX, DX-Y.NYB).
+# str.isalnum() is NOT enough here: it's unicode-aware and happily accepts
+# fullwidth Latin, superscript digits, and Roman numerals — none of which
+# are the ticker they look like, so they never resolve a real quote and sit
+# as permanently-dead watchlist rows.
+TICKER_RE = re.compile(r"^\^?[A-Z0-9]{1,10}(?:[.\-][A-Z0-9]{1,6}){0,2}$")
+
+
+def is_valid_ticker(raw: str) -> bool:
+    return bool(TICKER_RE.match(raw)) and len(raw) <= 12
 
 
 class WatchlistAdd(BaseModel):
@@ -68,7 +81,7 @@ async def add_ticker(
     current_user: User = Depends(get_current_user),
 ):
     ticker = body.ticker.strip().upper()
-    if not ticker or len(ticker) > 12 or not ticker.replace(".", "").replace("-", "").isalnum():
+    if not is_valid_ticker(ticker):
         raise HTTPException(status_code=400, detail="Invalid ticker symbol")
 
     count = await db.scalar(

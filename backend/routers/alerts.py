@@ -13,6 +13,7 @@ from database import get_db
 from deps import get_current_user
 from limiter import limiter
 from models import AlertRule, TriggeredAlert, User
+from routers.watchlist import is_valid_ticker
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
@@ -75,6 +76,8 @@ async def create_rule(
 ):
     if payload.rule_type not in ("price_above", "price_below", "signal_change", "high_news"):
         raise HTTPException(status_code=400, detail="Invalid rule_type")
+    if not is_valid_ticker(payload.ticker.strip().upper()):
+        raise HTTPException(status_code=400, detail="Invalid ticker symbol")
 
     # Free tier: up to 3 rules; Operator/Quant unlimited
     if current_user.subscription_tier not in ("operator", "quant"):
@@ -86,8 +89,9 @@ async def create_rule(
                 status_code=403,
                 detail=f"Free plan includes {_FREE_RULE_LIMIT} alert rules. Upgrade to Operator for unlimited alerts.",
             )
-    if payload.rule_type in ("price_above", "price_below") and payload.threshold is None:
-        raise HTTPException(status_code=400, detail="threshold required for price rules")
+    if payload.rule_type in ("price_above", "price_below"):
+        if payload.threshold is None or payload.threshold <= 0:
+            raise HTTPException(status_code=400, detail="threshold must be a positive price for price rules")
 
     rule = AlertRule(
         user_id=current_user.id,
