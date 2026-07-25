@@ -1,11 +1,12 @@
 # backend/routers/market.py
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from deps import get_current_user
+from limiter import limiter
 from models import Position, NewsItem
 from schemas.market import (
     MetricOut, PriceOut, SectorOut,
@@ -266,7 +267,8 @@ def _fetch_cross_asset_sync(ticker: str, label: str, category: str) -> CrossAsse
 
 
 @router.get("/market/cross-assets", response_model=list[CrossAssetOut])
-async def get_cross_assets():
+@limiter.limit("30/minute")
+async def get_cross_assets(request: Request):
     loop = asyncio.get_event_loop()
     tasks = [
         loop.run_in_executor(None, _fetch_cross_asset_sync, ticker, label, cat)
@@ -338,7 +340,8 @@ def _fetch_sector_momentum_sync(etf: str, sector: str) -> SectorMomentumOut:
 
 
 @router.get("/market/sector-momentum", response_model=list[SectorMomentumOut])
-async def get_sector_momentum():
+@limiter.limit("30/minute")
+async def get_sector_momentum(request: Request):
     loop = asyncio.get_event_loop()
     tasks = [
         loop.run_in_executor(None, _fetch_sector_momentum_sync, etf, sector)
@@ -377,7 +380,8 @@ def _fetch_chart_sync(ticker: str, period: str, interval: str) -> list[ChartPoin
 
 
 @router.get("/market/chart/{ticker}", response_model=ChartOut)
-async def get_chart(ticker: str, period: str = "1mo"):
+@limiter.limit("60/minute")
+async def get_chart(request: Request, ticker: str, period: str = "1mo"):
     safe_period = period if period in PERIOD_MAP else "1mo"
     yf_period, yf_interval = PERIOD_MAP[safe_period]
     loop = asyncio.get_event_loop()
@@ -399,7 +403,8 @@ class SymbolResult(_BaseModel):
 
 
 @router.get("/market/search", response_model=list[SymbolResult])
-async def search_symbols(q: str):
+@limiter.limit("30/minute")
+async def search_symbols(request: Request, q: str):
     """Search stocks/ETFs by ticker or company name."""
     q = q.strip()
     if len(q) < 1:
@@ -441,7 +446,8 @@ class TrendingStock(_BaseModel):
 
 
 @router.get("/market/trending", response_model=list[TrendingStock])
-async def trending_stocks(count: int = 6):
+@limiter.limit("30/minute")
+async def trending_stocks(request: Request, count: int = 6):
     """Most-active US stocks with a mini sparkline for each."""
     try:
         async with _httpx.AsyncClient(timeout=8.0) as client:

@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# sqlite runtime files (dev only — WAL/journal churn every run, not real state)
+backend/*.db-wal
+backend/*.db-shm
+backend/*.db-journal

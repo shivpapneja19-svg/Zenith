@@ -72,15 +72,33 @@ async def exchange_token(
     access_token_enc = encrypt_token(result["access_token"])
     item_id = result["item_id"]
 
-    # Upsert linked broker
+    # Upsert linked broker — scoped to this user. item_id alone isn't a safe
+    # match key: if it ever collided with another user's linked broker (Plaid
+    # Sandbox test credentials, or a real shared/joint account), an unscoped
+    # lookup would overwrite that other user's access token and resync their
+    # positions under this request instead of the caller's.
     existing = await db.execute(
-        select(LinkedBroker).where(LinkedBroker.item_id == item_id)
+        select(LinkedBroker).where(
+            LinkedBroker.item_id == item_id,
+            LinkedBroker.user_id == current_user.id,
+        )
     )
     broker = existing.scalar_one_or_none()
     if broker:
         broker.access_token_enc = access_token_enc
         broker.institution_name = body.institution_name
     else:
+        # item_id is globally unique — if it's already linked under a
+        # different user, this is a real conflict (shared/joint account
+        # linked from two Zenith logins), not something to silently merge.
+        other_owner = await db.execute(
+            select(LinkedBroker).where(LinkedBroker.item_id == item_id)
+        )
+        if other_owner.scalar_one_or_none():
+            raise HTTPException(
+                status_code=409,
+                detail="This account is already linked to a different Zenith account.",
+            )
         broker = LinkedBroker(
             user_id=current_user.id,
             institution_id=body.institution_id,
