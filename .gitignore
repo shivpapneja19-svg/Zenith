@@ -40,7 +40,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# sqlite runtime files (dev only — WAL/journal churn every run, not real state)
+# sqlite dev database — real (if fake) password hashes + encrypted broker
+# tokens; never belongs in history once this repo has a remote
+backend/*.db
 backend/*.db-wal
 backend/*.db-shm
 backend/*.db-journal

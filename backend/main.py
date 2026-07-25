@@ -11,7 +11,7 @@ from config import settings
 from database import init_db
 from limiter import limiter
 from routers import portfolio, market, news, agents, alerts, auth, watchlist, billing, insights
-from routers import portfolio_history, plaid as plaid_router
+from routers import plaid as plaid_router
 from scheduler import start_scheduler
 
 
@@ -47,7 +47,6 @@ app.include_router(market.router, prefix="/api/v1")
 app.include_router(news.router, prefix="/api/v1")
 app.include_router(agents.router, prefix="/api/v1")
 app.include_router(alerts.router, prefix="/api/v1")
-app.include_router(portfolio_history.router, prefix="/api/v1")
 app.include_router(watchlist.router, prefix="/api/v1")
 app.include_router(billing.router, prefix="/api/v1")
 app.include_router(insights.router, prefix="/api/v1")
