@@ -32,6 +32,21 @@ export async function authFetch(input: string, init: RequestInit = {}): Promise<
   return res
 }
 
+// FastAPI's own HTTPException(detail="...") gives a string, but Pydantic's
+// automatic 422 validation errors (e.g. a password under the min_length, a
+// malformed email) give `detail` as an array of {loc, msg, type} objects.
+// Stringifying that array directly renders the literal text "[object Object]"
+// in the UI, so always fall back to the first validation message instead.
+function errorDetail(err: unknown, fallback: string): string {
+  const detail = (err as { detail?: unknown } | null)?.detail
+  if (typeof detail === "string" && detail) return detail
+  if (Array.isArray(detail) && detail.length > 0) {
+    const msg = (detail[0] as { msg?: string })?.msg
+    if (typeof msg === "string") return msg
+  }
+  return fallback
+}
+
 export async function login(email: string, password: string) {
   const res = await fetch(`${BASE}/auth/login`, {
     method: "POST",
@@ -39,7 +54,10 @@ export async function login(email: string, password: string) {
     credentials: "include",
     body: JSON.stringify({ email, password }),
   })
-  if (!res.ok) throw new Error("Invalid credentials")
+  if (!res.ok) {
+    const err = await res.json().catch(() => null)
+    throw new Error(errorDetail(err, "Invalid credentials"))
+  }
   const data = await res.json()
   setAccessToken(data.access_token)
   return data
@@ -53,8 +71,8 @@ export async function register(email: string, password: string, full_name: strin
     body: JSON.stringify({ email, password, full_name }),
   })
   if (!res.ok) {
-    const err = await res.json()
-    throw new Error(err.detail || "Registration failed")
+    const err = await res.json().catch(() => null)
+    throw new Error(errorDetail(err, "Registration failed"))
   }
   const data = await res.json()
   setAccessToken(data.access_token)
@@ -70,7 +88,7 @@ export async function loginWithGoogle(credential: string) {
   })
   if (!res.ok) {
     const err = await res.json().catch(() => null)
-    throw new Error(err?.detail || "Google sign-in failed")
+    throw new Error(errorDetail(err, "Google sign-in failed"))
   }
   const data = await res.json()
   setAccessToken(data.access_token)
