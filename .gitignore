@@ -46,3 +46,6 @@ backend/*.db
 backend/*.db-wal
 backend/*.db-shm
 backend/*.db-journal
+
+# disposable brainstorming-skill mockups, not project content
+.superpowers/
