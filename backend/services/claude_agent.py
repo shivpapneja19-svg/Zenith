@@ -108,6 +108,13 @@ async def stream_agent_response(
         return
 
     system = agent["system"]
+    system += (
+        "\n\n---\nYou are providing educational analysis to help the client understand their own "
+        "portfolio — not a licensed recommendation to buy, sell, or hold. Stay direct and don't pad "
+        "responses with filler, but when a view rests on real uncertainty (thin data, a call that "
+        "could reasonably go either way, a model assumption doing a lot of work), say so plainly in "
+        "the same breath as the view itself, not as a footnote."
+    )
     if portfolio_context:
         system += f"\n\n---\nLive Context (portfolio, market regime, macro, news):\n{portfolio_context}"
         system += (

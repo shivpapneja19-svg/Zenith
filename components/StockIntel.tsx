@@ -69,6 +69,9 @@ export default function StockIntel({ ticker, onNews }: { ticker: string; onNews?
           {take || (takeLoading ? '' : 'No analysis available.')}
           {takeLoading && <span className="inline-block w-1.5 h-3.5 bg-accent-teal/70 ml-0.5 align-middle animate-pulse" />}
         </p>
+        {!takeLoading && take && (
+          <p className="text-subtle text-[9px] mt-2">AI-generated analysis, not investment advice.</p>
+        )}
       </div>
 
       {/* Recent news */}

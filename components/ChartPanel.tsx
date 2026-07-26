@@ -167,6 +167,7 @@ export default function ChartPanel({ asset, onClose, onNews }: Props) {
                 </span>
               </div>
               <span className="text-muted text-[9px] font-mono">{asset.ticker}</span>
+              <div className="text-subtle text-[8px] mt-0.5">Technical signal (RSI, momentum, trend) — not a recommendation</div>
             </div>
           </div>
           <button onClick={onClose}
