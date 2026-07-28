@@ -178,3 +178,44 @@ def format_report(agg: pd.DataFrame, run_date: str, n_tickers: int, total_rows: 
         "sample sizes above with that in mind.",
     ]
     return "\n".join(lines) + "\n"
+
+
+def main() -> None:
+    run_date = date.today().isoformat()
+
+    print(f"Fetching {BENCHMARK} benchmark history...")
+    benchmark_hist = fetch_history(BENCHMARK, FETCH_CALENDAR_DAYS)
+    if benchmark_hist.empty:
+        print("Could not fetch benchmark data. Aborting.")
+        return
+
+    all_rows: list[dict] = []
+    for ticker in TICKERS:
+        print(f"Evaluating {ticker}...")
+        hist = fetch_history(ticker, FETCH_CALENDAR_DAYS)
+        min_rows_needed = LEAD_IN_DAYS + FORWARD_DAYS + 20  # +20: want a meaningful eval window, not just a few days
+        if hist.empty or len(hist) < min_rows_needed:
+            print(f"  ! skipping {ticker}: insufficient history ({len(hist)} rows)")
+            continue
+        rows = evaluate_ticker(ticker, hist, benchmark_hist, LEAD_IN_DAYS, FORWARD_DAYS)
+        all_rows.extend(rows)
+        print(f"  {len(rows)} signal-days recorded")
+
+    if not all_rows:
+        print("No data collected across any ticker. Aborting.")
+        return
+
+    agg = aggregate_results(all_rows)
+    print("\n" + agg.to_string() + "\n")
+
+    report = format_report(agg, run_date, len(TICKERS), len(all_rows))
+    out_dir = os.path.join(os.path.dirname(__file__), "eval_results")
+    os.makedirs(out_dir, exist_ok=True)
+    out_path = os.path.join(out_dir, f"{run_date}-signal-accuracy.md")
+    with open(out_path, "w") as f:
+        f.write(report)
+    print(f"Report written to {out_path}")
+
+
+if __name__ == "__main__":
+    main()
