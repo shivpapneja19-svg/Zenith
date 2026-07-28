@@ -100,3 +100,21 @@ def evaluate_ticker(
             "excess_return": stock_return - bench_return,
         })
     return rows
+
+
+def fetch_history(ticker: str, calendar_days: int) -> pd.DataFrame:
+    """
+    Fetches daily Close/Volume history for `ticker` over the last
+    `calendar_days` days. Returns an empty DataFrame (never raises) if the
+    fetch fails, so one bad ticker doesn't abort the whole eval run.
+    """
+    end = date.today()
+    start = end - timedelta(days=calendar_days)
+    try:
+        df = yf.Ticker(ticker).history(start=start.isoformat(), end=end.isoformat())
+        if df.empty:
+            return pd.DataFrame()
+        return df[["Close", "Volume"]]
+    except Exception as exc:
+        print(f"  ! failed to fetch {ticker}: {exc}")
+        return pd.DataFrame()

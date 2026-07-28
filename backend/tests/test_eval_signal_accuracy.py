@@ -1,10 +1,10 @@
 # backend/tests/test_eval_signal_accuracy.py
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pandas as pd
 
 import scripts.eval_signal_accuracy as eval_signal_accuracy
-from scripts.eval_signal_accuracy import _pct_return, evaluate_ticker
+from scripts.eval_signal_accuracy import _pct_return, evaluate_ticker, fetch_history
 
 
 def test_pct_return_positive():
@@ -152,3 +152,28 @@ def test_evaluate_ticker_skips_rows_with_benchmark_date_gap():
     assert hist.index[missing_idx + 1] in dates_present
     # Exactly one row is missing relative to the normal full count.
     assert len(rows) == (n - forward - lead_in) - 1
+
+
+@patch("scripts.eval_signal_accuracy.yf.Ticker")
+def test_fetch_history_selects_close_and_volume(mock_ticker_cls):
+    fake_df = pd.DataFrame({
+        "Open": [1.0, 2.0],
+        "Close": [10.0, 11.0],
+        "Volume": [100.0, 200.0],
+        "Dividends": [0.0, 0.0],
+    }, index=pd.date_range("2024-01-01", periods=2))
+    mock_ticker_cls.return_value.history.return_value = fake_df
+
+    result = fetch_history("AAPL", 30)
+
+    assert list(result.columns) == ["Close", "Volume"]
+    assert len(result) == 2
+
+
+@patch("scripts.eval_signal_accuracy.yf.Ticker")
+def test_fetch_history_returns_empty_df_on_error(mock_ticker_cls):
+    mock_ticker_cls.return_value.history.side_effect = Exception("network error")
+
+    result = fetch_history("BADTICKER", 30)
+
+    assert result.empty
