@@ -1,6 +1,7 @@
 # backend/tests/test_eval_signal_accuracy.py
 import pandas as pd
 
+import scripts.eval_signal_accuracy as eval_signal_accuracy
 from scripts.eval_signal_accuracy import _pct_return, evaluate_ticker
 
 
@@ -71,3 +72,90 @@ def test_evaluate_ticker_flat_prices_give_zero_excess_return():
     rows = evaluate_ticker("TEST", hist, bench, 50, 10)
 
     assert all(r["excess_return"] == 0.0 for r in rows)
+
+
+def test_evaluate_ticker_ignores_future_volumes():
+    """
+    A volume spike placed *after* the evaluated day must not be visible to
+    the volume-surge calculation used for that day's signal.
+
+    NOTE on why this doesn't just compare `signal` the way the Close-based
+    lookahead test does: `_derive_signal`'s "signal" category (see
+    services/signals.py) is chosen entirely from rsi/momentum/above_sma —
+    none of its branches key off `vol_surge` at all (only `signalStrength`
+    and the narrative text do, and those aren't in evaluate_ticker's return
+    dict). Concretely:
+
+        _derive_signal(rsi=55.0, momentum=2.0, above_sma=True, vol_surge=False)["signal"]
+        _derive_signal(rsi=55.0, momentum=2.0, above_sma=True, vol_surge=True)["signal"]
+
+    both return "hold" — confirmed empirically. So a test that only asserts
+    `rows_a[0]["signal"] == rows_b[0]["signal"]` after perturbing Volume
+    would pass trivially regardless of whether evaluate_ticker slices
+    `volumes` correctly, which would defeat the purpose of this test.
+    Instead, this test spies on `_volume_surge` to capture the exact list it
+    was called with for the boundary day and asserts that list excludes the
+    future spike.
+    """
+    n = 80
+    lead_in = 50
+    forward = 10
+    # Spike volume starting the day *after* the boundary day (index lead_in),
+    # mirroring the Close-based test's crash_start = lead_in + 1.
+    spike_start = lead_in + 1
+
+    hist = _flat_history(n)
+    hist.loc[hist.index[spike_start:], "Volume"] = 50_000_000.0
+    bench = _flat_history(n)
+
+    calls: list[list[float]] = []
+    real_volume_surge = eval_signal_accuracy._volume_surge
+
+    def spy(volumes, lookback=20):
+        calls.append(list(volumes))
+        return real_volume_surge(volumes, lookback)
+
+    eval_signal_accuracy._volume_surge = spy
+    try:
+        evaluate_ticker("TEST", hist, bench, lead_in, forward)
+    finally:
+        eval_signal_accuracy._volume_surge = real_volume_surge
+
+    # The first recorded call corresponds to d == lead_in, the boundary day.
+    volumes_at_boundary = calls[0]
+    assert len(volumes_at_boundary) == lead_in + 1
+    # Every value up to and including the boundary day must be the
+    # pre-spike volume — none of the future 50M spike should be visible.
+    assert all(v == 1_000_000.0 for v in volumes_at_boundary)
+
+
+def test_evaluate_ticker_skips_rows_with_benchmark_date_gap():
+    """
+    If the benchmark history is missing a date that a row needs (as its
+    entry or exit date), that row must be silently skipped rather than
+    computed against missing data or raising — while neighboring rows,
+    which don't depend on the missing date, are unaffected.
+    """
+    n = 80
+    lead_in = 50
+    forward = 10
+    hist = _flat_history(n)
+    bench = _flat_history(n)
+
+    # Index 55 falls within the range of entry dates evaluated (50..69) but
+    # is never used as an exit date (exit dates start at 50 + forward = 60),
+    # so dropping it should remove exactly one row: the one for d == 55.
+    missing_idx = 55
+    missing_date = bench.index[missing_idx]
+    bench = bench.drop(bench.index[missing_idx])
+
+    rows = evaluate_ticker("TEST", hist, bench, lead_in, forward)
+
+    dates_present = [r["date"] for r in rows]
+    assert missing_date not in dates_present
+    # Neighboring days, which don't touch the missing benchmark date, are
+    # still present.
+    assert hist.index[missing_idx - 1] in dates_present
+    assert hist.index[missing_idx + 1] in dates_present
+    # Exactly one row is missing relative to the normal full count.
+    assert len(rows) == (n - forward - lead_in) - 1
