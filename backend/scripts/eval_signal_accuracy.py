@@ -139,3 +139,42 @@ def aggregate_results(rows: list[dict]) -> pd.DataFrame:
 
     order = [s for s in SIGNAL_ORDER if s in grouped.index]
     return grouped.reindex(order)
+
+
+def format_report(agg: pd.DataFrame, run_date: str, n_tickers: int, total_rows: int) -> str:
+    """
+    Renders the full markdown report, including the methodology caveat.
+    A NaN stdev_excess (single-occurrence signal group — see aggregate_results)
+    is rendered as "n/a", never as a formatted NaN like "nan%", since "we
+    don't have enough data" and "we measured zero/undefined dispersion" are
+    different claims and must not be visually conflated.
+    """
+    lines = [
+        f"# Signal Accuracy Eval — {run_date}",
+        "",
+        f"Universe: {n_tickers} tickers, benchmarked against SPY. "
+        f"{total_rows} total signal-days evaluated over a 2-year window, "
+        f"each measured on its subsequent 10-trading-day excess return.",
+        "",
+        "| Signal | N | Mean excess | Median excess | Stdev | Hit rate |",
+        "|---|---|---|---|---|---|",
+    ]
+    for signal, row in agg.iterrows():
+        stdev_str = "n/a" if pd.isna(row["stdev_excess"]) else f"{row['stdev_excess']:.2%}"
+        lines.append(
+            f"| {signal} | {int(row['n'])} | {row['mean_excess']:+.2%} | "
+            f"{row['median_excess']:+.2%} | {stdev_str} | {row['hit_rate']:.0%} |"
+        )
+    lines += [
+        "",
+        "**How to read this:** the real test is whether the rows above are ordered with "
+        "strong-buy showing the highest mean excess return and sell the lowest, in a "
+        "sensible progression — not any single number in isolation.",
+        "",
+        "**Methodology caveat:** signals are evaluated on every trading day a stock carried "
+        "that label, not just the first day a new signal appeared. A multi-day signal streak "
+        "contributes multiple overlapping, correlated observations (their 10-day forward "
+        "windows mostly overlap), not that many independent trading opportunities. Read the "
+        "sample sizes above with that in mind.",
+    ]
+    return "\n".join(lines) + "\n"

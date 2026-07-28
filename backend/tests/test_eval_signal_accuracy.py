@@ -5,7 +5,13 @@ from unittest.mock import MagicMock, patch
 import pandas as pd
 
 import scripts.eval_signal_accuracy as eval_signal_accuracy
-from scripts.eval_signal_accuracy import _pct_return, aggregate_results, evaluate_ticker, fetch_history
+from scripts.eval_signal_accuracy import (
+    _pct_return,
+    aggregate_results,
+    evaluate_ticker,
+    fetch_history,
+    format_report,
+)
 
 
 def test_pct_return_positive():
@@ -215,3 +221,38 @@ def test_aggregate_results_single_occurrence_stdev_is_nan_not_zero():
     ]
     agg = aggregate_results(rows)
     assert math.isnan(agg.loc["watch", "stdev_excess"])
+
+
+def test_format_report_includes_methodology_caveat_and_table():
+    rows = [
+        {"ticker": "A", "date": "2024-01-01", "signal": "strong-buy", "excess_return": 0.05},
+        {"ticker": "A", "date": "2024-01-02", "signal": "sell", "excess_return": -0.02},
+    ]
+    agg = aggregate_results(rows)
+
+    report = format_report(agg, run_date="2026-07-26", n_tickers=18, total_rows=2)
+
+    assert "2026-07-26" in report
+    assert "18" in report
+    assert "strong-buy" in report
+    assert "overlapping" in report.lower()  # the methodology caveat, not implied silently
+    assert "SPY" in report
+
+
+def test_format_report_handles_nan_stdev_as_n_slash_a():
+    """
+    A single-occurrence signal group has NaN stdev_excess (see Task 4 —
+    this is intentional, not a bug: undefined dispersion must never be
+    displayed as "0.00%", which would misleadingly read as high
+    consistency). The report must render this as a plain "n/a", not a
+    formatted NaN like "nan%".
+    """
+    rows = [
+        {"ticker": "A", "date": "2024-01-01", "signal": "watch", "excess_return": 0.02},
+    ]
+    agg = aggregate_results(rows)
+
+    report = format_report(agg, run_date="2026-07-26", n_tickers=18, total_rows=1)
+
+    assert "n/a" in report
+    assert "nan" not in report.lower().replace("n/a", "")  # no raw "NaN"/"nan%" leaking through
