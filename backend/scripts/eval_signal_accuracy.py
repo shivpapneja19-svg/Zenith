@@ -134,9 +134,8 @@ def aggregate_results(rows: list[dict]) -> pd.DataFrame:
     df = pd.DataFrame(rows)
     grouped = df.groupby("signal")["excess_return"].agg(
         n="count", mean_excess="mean", median_excess="median", stdev_excess="std",
+        hit_rate=lambda s: (s > 0).mean(),
     )
-    grouped["stdev_excess"] = grouped["stdev_excess"].fillna(0.0)  # single-occurrence groups
-    grouped["hit_rate"] = df.groupby("signal")["excess_return"].apply(lambda s: (s > 0).mean())
 
     order = [s for s in SIGNAL_ORDER if s in grouped.index]
     return grouped.reindex(order)

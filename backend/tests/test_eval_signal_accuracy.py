@@ -1,4 +1,5 @@
 # backend/tests/test_eval_signal_accuracy.py
+import math
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
@@ -201,3 +202,16 @@ def test_aggregate_results_empty_input():
     agg = aggregate_results([])
     assert list(agg.columns) == ["n", "mean_excess", "median_excess", "stdev_excess", "hit_rate"]
     assert len(agg) == 0
+
+
+def test_aggregate_results_single_occurrence_stdev_is_nan_not_zero():
+    """
+    A single-occurrence signal group has no meaningful dispersion measure —
+    "we don't have enough data" must not silently become "we measured zero
+    variance," which would misleadingly read as high consistency.
+    """
+    rows = [
+        {"ticker": "A", "date": "2024-01-01", "signal": "watch", "excess_return": 0.02},
+    ]
+    agg = aggregate_results(rows)
+    assert math.isnan(agg.loc["watch", "stdev_excess"])
