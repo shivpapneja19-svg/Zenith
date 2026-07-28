@@ -1,4 +1,6 @@
 # backend/tests/test_eval_signal_accuracy.py
+from unittest.mock import patch
+
 import pandas as pd
 
 import scripts.eval_signal_accuracy as eval_signal_accuracy
@@ -93,9 +95,9 @@ def test_evaluate_ticker_ignores_future_volumes():
     `rows_a[0]["signal"] == rows_b[0]["signal"]` after perturbing Volume
     would pass trivially regardless of whether evaluate_ticker slices
     `volumes` correctly, which would defeat the purpose of this test.
-    Instead, this test spies on `_volume_surge` to capture the exact list it
-    was called with for the boundary day and asserts that list excludes the
-    future spike.
+    Instead, this test wraps `_volume_surge` with a mock to capture the
+    exact list it was called with for the boundary day and asserts that
+    list excludes the future spike.
     """
     n = 80
     lead_in = 50
@@ -108,21 +110,12 @@ def test_evaluate_ticker_ignores_future_volumes():
     hist.loc[hist.index[spike_start:], "Volume"] = 50_000_000.0
     bench = _flat_history(n)
 
-    calls: list[list[float]] = []
     real_volume_surge = eval_signal_accuracy._volume_surge
-
-    def spy(volumes, lookback=20):
-        calls.append(list(volumes))
-        return real_volume_surge(volumes, lookback)
-
-    eval_signal_accuracy._volume_surge = spy
-    try:
+    with patch("scripts.eval_signal_accuracy._volume_surge", wraps=real_volume_surge) as mock_volume_surge:
         evaluate_ticker("TEST", hist, bench, lead_in, forward)
-    finally:
-        eval_signal_accuracy._volume_surge = real_volume_surge
 
     # The first recorded call corresponds to d == lead_in, the boundary day.
-    volumes_at_boundary = calls[0]
+    volumes_at_boundary = list(mock_volume_surge.call_args_list[0].args[0])
     assert len(volumes_at_boundary) == lead_in + 1
     # Every value up to and including the boundary day must be the
     # pre-spike volume — none of the future 50M spike should be visible.
