@@ -118,3 +118,25 @@ def fetch_history(ticker: str, calendar_days: int) -> pd.DataFrame:
     except Exception as exc:
         print(f"  ! failed to fetch {ticker}: {exc}")
         return pd.DataFrame()
+
+
+def aggregate_results(rows: list[dict]) -> pd.DataFrame:
+    """
+    Groups signal-day rows by signal label and computes, per label:
+    sample size, mean/median/stdev of excess return, and hit rate (% of
+    occurrences that beat the benchmark). Rows are ordered by SIGNAL_ORDER,
+    skipping any label that never occurred in `rows`.
+    """
+    columns = ["n", "mean_excess", "median_excess", "stdev_excess", "hit_rate"]
+    if not rows:
+        return pd.DataFrame(columns=columns)
+
+    df = pd.DataFrame(rows)
+    grouped = df.groupby("signal")["excess_return"].agg(
+        n="count", mean_excess="mean", median_excess="median", stdev_excess="std",
+    )
+    grouped["stdev_excess"] = grouped["stdev_excess"].fillna(0.0)  # single-occurrence groups
+    grouped["hit_rate"] = df.groupby("signal")["excess_return"].apply(lambda s: (s > 0).mean())
+
+    order = [s for s in SIGNAL_ORDER if s in grouped.index]
+    return grouped.reindex(order)

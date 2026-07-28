@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 import pandas as pd
 
 import scripts.eval_signal_accuracy as eval_signal_accuracy
-from scripts.eval_signal_accuracy import _pct_return, evaluate_ticker, fetch_history
+from scripts.eval_signal_accuracy import _pct_return, aggregate_results, evaluate_ticker, fetch_history
 
 
 def test_pct_return_positive():
@@ -177,3 +177,27 @@ def test_fetch_history_returns_empty_df_on_error(mock_ticker_cls):
     result = fetch_history("BADTICKER", 30)
 
     assert result.empty
+
+
+def test_aggregate_results_computes_stats_per_signal():
+    rows = [
+        {"ticker": "A", "date": "2024-01-01", "signal": "strong-buy", "excess_return": 0.05},
+        {"ticker": "A", "date": "2024-01-02", "signal": "strong-buy", "excess_return": 0.03},
+        {"ticker": "A", "date": "2024-01-03", "signal": "sell", "excess_return": -0.02},
+        {"ticker": "A", "date": "2024-01-04", "signal": "sell", "excess_return": 0.01},
+    ]
+
+    agg = aggregate_results(rows)
+
+    assert list(agg.index) == ["strong-buy", "sell"]  # canonical order, only occurring signals
+    assert agg.loc["strong-buy", "n"] == 2
+    assert round(agg.loc["strong-buy", "mean_excess"], 4) == 0.04
+    assert agg.loc["strong-buy", "hit_rate"] == 1.0  # both positive
+    assert agg.loc["sell", "n"] == 2
+    assert agg.loc["sell", "hit_rate"] == 0.5  # one positive, one negative
+
+
+def test_aggregate_results_empty_input():
+    agg = aggregate_results([])
+    assert list(agg.columns) == ["n", "mean_excess", "median_excess", "stdev_excess", "hit_rate"]
+    assert len(agg) == 0
