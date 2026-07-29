@@ -7,7 +7,7 @@ same window?
 
 Re-run any time the signal thresholds in services/signals.py change:
 
-    cd backend && python3 scripts/eval_signal_accuracy.py
+    cd backend && python3 -m scripts.eval_signal_accuracy
 
 Writes a summary to stdout and a full report to
 backend/scripts/eval_results/<run-date>-signal-accuracy.md
