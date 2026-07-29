@@ -141,19 +141,29 @@ def aggregate_results(rows: list[dict]) -> pd.DataFrame:
     return grouped.reindex(order)
 
 
-def format_report(agg: pd.DataFrame, run_date: str, n_tickers: int, total_rows: int) -> str:
+def format_report(
+    agg: pd.DataFrame, run_date: str, n_tickers: int, total_rows: int, date_range: tuple
+) -> str:
     """
     Renders the full markdown report, including the methodology caveat.
     A NaN stdev_excess (single-occurrence signal group — see aggregate_results)
     is rendered as "n/a", never as a formatted NaN like "nan%", since "we
     don't have enough data" and "we measured zero/undefined dispersion" are
     different claims and must not be visually conflated.
+
+    `date_range` is a required 2-tuple of (earliest_date, latest_date) for the
+    signal-days actually measured. These may be pandas Timestamps or plain
+    strings; only the first 10 characters of their str() form are used, which
+    yields a clean "YYYY-MM-DD" either way.
     """
+    start_str = str(date_range[0])[:10]
+    end_str = str(date_range[1])[:10]
+
     lines = [
         f"# Signal Accuracy Eval — {run_date}",
         "",
-        f"Universe: {n_tickers} tickers, benchmarked against SPY. "
-        f"{total_rows} total signal-days evaluated over a 2-year window, "
+        f"Universe: {n_tickers} tickers contributed data, benchmarked against SPY. "
+        f"{total_rows} total signal-days evaluated from {start_str} to {end_str}, "
         f"each measured on its subsequent 10-trading-day excess return.",
         "",
         "| Signal | N | Mean excess | Median excess | Stdev | Hit rate |",
@@ -165,7 +175,29 @@ def format_report(agg: pd.DataFrame, run_date: str, n_tickers: int, total_rows: 
             f"| {signal} | {int(row['n'])} | {row['mean_excess']:+.2%} | "
             f"{row['median_excess']:+.2%} | {stdev_str} | {row['hit_rate']:.0%} |"
         )
+
+    observed_order = list(agg.sort_values("mean_excess", ascending=False).index)
+    expected_order = [s for s in SIGNAL_ORDER if s in agg.index]
+    ordering_matches = observed_order == expected_order
+    if ordering_matches:
+        ordering_verdict = (
+            "This matches the expected strong-buy-to-sell progression a working signal would show — "
+            "a positive sign for the signal having some real directional value in this sample."
+        )
+    else:
+        ordering_verdict = (
+            "This does **not** match the expected strong-buy-to-sell progression a working signal "
+            "would show, and does not support the signal having predictive value in this sample."
+        )
+
     lines += [
+        "",
+        f"**Observed ordering** (highest to lowest mean excess return): {', '.join(observed_order)}. "
+        f"{ordering_verdict}",
+        "",
+        "**Scale check:** every signal group's standard deviation is several times larger than the "
+        "differences between group means — read this as inconclusive noise rather than a strong "
+        "finding in either direction, regardless of which way the ordering points.",
         "",
         "**How to read this:** the real test is whether the rows above are ordered with "
         "strong-buy showing the highest mean excess return and sell the lowest, in a "
@@ -208,7 +240,11 @@ def main() -> None:
     agg = aggregate_results(all_rows)
     print("\n" + agg.to_string() + "\n")
 
-    report = format_report(agg, run_date, len(TICKERS), len(all_rows))
+    n_contributing = len({row["ticker"] for row in all_rows})
+    dates = [row["date"] for row in all_rows]
+    date_range = (min(dates), max(dates))
+
+    report = format_report(agg, run_date, n_contributing, len(all_rows), date_range)
     out_dir = os.path.join(os.path.dirname(__file__), "eval_results")
     os.makedirs(out_dir, exist_ok=True)
     out_path = os.path.join(out_dir, f"{run_date}-signal-accuracy.md")

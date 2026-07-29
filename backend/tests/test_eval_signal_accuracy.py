@@ -230,7 +230,10 @@ def test_format_report_includes_methodology_caveat_and_table():
     ]
     agg = aggregate_results(rows)
 
-    report = format_report(agg, run_date="2026-07-26", n_tickers=18, total_rows=2)
+    report = format_report(
+        agg, run_date="2026-07-26", n_tickers=18, total_rows=2,
+        date_range=("2024-01-01", "2024-01-02"),
+    )
 
     assert "2026-07-26" in report
     assert "18" in report
@@ -252,7 +255,30 @@ def test_format_report_handles_nan_stdev_as_n_slash_a():
     ]
     agg = aggregate_results(rows)
 
-    report = format_report(agg, run_date="2026-07-26", n_tickers=18, total_rows=1)
+    report = format_report(
+        agg, run_date="2026-07-26", n_tickers=18, total_rows=1,
+        date_range=("2024-01-01", "2024-01-01"),
+    )
 
     assert "n/a" in report
     assert "nan" not in report.lower().replace("n/a", "")  # no raw "NaN"/"nan%" leaking through
+
+
+def test_format_report_states_ordering_verdict():
+    """
+    A reader skimming the table shouldn't have to do the strong-buy-vs-sell
+    comparison themselves — the report must say in words whether the
+    observed ordering supports or contradicts the signal having value.
+    """
+    # sell has the HIGHEST mean excess return here — an inverted ordering,
+    # the opposite of what a working signal would show.
+    rows = [
+        {"ticker": "A", "date": "2024-01-01", "signal": "strong-buy", "excess_return": -0.01},
+        {"ticker": "A", "date": "2024-01-02", "signal": "sell", "excess_return": 0.03},
+    ]
+    agg = aggregate_results(rows)
+
+    report = format_report(agg, run_date="2026-07-26", n_tickers=1, total_rows=2, date_range=("2024-01-01", "2024-01-02"))
+
+    assert "does **not** match" in report
+    assert "sell, strong-buy" in report  # observed order, highest excess return first
