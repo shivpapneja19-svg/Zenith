@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     secret_key: str = "change-me-in-production"
     access_token_expire_minutes: int = 15
     refresh_token_expire_days: int = 7
+    # False by default so local dev over plain HTTP still gets the cookie —
+    # set COOKIE_SECURE=true in production, where the app is served over HTTPS.
+    cookie_secure: bool = False
     # Plaid
     plaid_client_id: str = ""
     plaid_secret: str = ""

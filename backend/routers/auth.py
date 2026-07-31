@@ -30,7 +30,7 @@ _COOKIE = "zenith_refresh"
 _COOKIE_OPTS = dict(
     httponly=True,
     samesite="lax",
-    secure=False,           # flip to True behind HTTPS in prod
+    secure=settings.cookie_secure,  # set COOKIE_SECURE=true in production (HTTPS)
     max_age=settings.refresh_token_expire_days * 86400,
     path="/api/v1/auth",
 )
