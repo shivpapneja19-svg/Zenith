@@ -207,11 +207,17 @@ async def stock_take(
     # Same live data the rest of the app shows — take must match the badge
     from services.alpha_vantage import get_quote
     from services.signals import get_signal
+    from routers.market import get_macro
     try:
         quote = await get_quote(t)
         sig = await get_signal(t)
     except Exception:
         quote, sig = {}, {}
+    try:
+        macro = await get_macro(db)
+        macro_str = f"{macro.dominant_vector} — {macro.summary} ({macro.portfolio_impact})"
+    except Exception:
+        macro_str = "unavailable"
     price_str = (
         f"${quote['price']:,.2f} ({quote.get('day_change_pct', 0):+.2f}% today)"
         if quote.get("price") else "price unavailable"
@@ -221,20 +227,25 @@ async def stock_take(
     prompt = f"""Stock: {t}
 Price: {price_str}
 Zenith signal (the badge the user sees in the app, short-term technical): {sig_str}
-Recent headlines: {heads_str}
+Recent headlines Zenith has ingested for this ticker: {heads_str}
+Current macro regime (from recent market-wide news): {macro_str}
 
-Give a brief, useful read on this stock right now. Your read must be consistent with the Zenith signal above — reference it, and if your view differs, say why in one clause (e.g. technicals vs fundamentals)."""
+Give a brief, useful read on this stock right now. Draw on what you know about this company and its industry beyond just the headlines above — but flag plainly if you're relying on knowledge that could be stale rather than current news. Weigh the macro regime seriously: broad market/rate/risk conditions usually matter more to the read than a single technical indicator, so let macro override the technical signal when they conflict, and say so. Your read doesn't need to agree with the Zenith signal above — reference it, and if your view differs, say why (e.g. technicals vs fundamentals vs macro)."""
 
     client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
 
     def gen():
         with client.messages.stream(
             model="claude-haiku-4-5-20251001",
-            max_tokens=350,
+            max_tokens=400,
             messages=[{"role": "user", "content": prompt}],
             system=(
                 "You are an equity analyst giving a retail investor a quick, plain-English read on a single stock. "
-                "Write 2-3 complete sentences and always finish your final sentence: what's driving it lately and the one thing to watch. "
+                "Write 3-4 complete sentences and always finish your final sentence: lead with whatever matters most right "
+                "now — often the macro backdrop rather than the stock's own technicals — then the one thing to watch. "
+                "You may draw on general knowledge of the company, its sector, and known structural dynamics (e.g. major "
+                "partnerships, financing arrangements, competitive dynamics) even if not in the ingested headlines, but say "
+                "plainly when something might be stale rather than presenting it as breaking news. "
                 "Direct and professional, no rambling filler or sign-off — but if the read rests on real uncertainty "
                 "(thin data, a single indicator, a call that could go either way), say so plainly in a clause rather than "
                 "hiding it behind confident-sounding language. This is informational commentary, not a recommendation to "
